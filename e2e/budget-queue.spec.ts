@@ -70,6 +70,23 @@ test("dolna nawigacja pozostaje w całości widoczna nad dolnym obszarem iPhone"
   }
 });
 
+test("pasek statusu w PWA używa domyślnego trybu i koloru motywu", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')
+  ).toHaveAttribute("content", "default");
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+    "content",
+    /viewport-fit=cover/
+  );
+  const theme = page.locator('meta[name="theme-color"]');
+  await expect(theme).toHaveAttribute("content", "#daedff");
+  await page.getByRole("button", { name: "Włącz ciemny motyw" }).click();
+  await expect(theme).toHaveAttribute("content", "#13243e");
+});
+
 test("menu w PWA na iPhonie uwzględnia miejsce już zarezerwowane przez system", async ({
   page,
 }) => {
@@ -79,18 +96,23 @@ test("menu w PWA na iPhonie uwzględnia miejsce już zarezerwowane przez system"
   });
   await page.setViewportSize({ width: 402, height: 812 });
   await page.goto("/");
-  await page.evaluate(() => {
-    document.documentElement.style.setProperty("--sab", "34px");
-    document.documentElement.style.setProperty("--sat", "62px");
-  });
   const nav = page.getByRole("navigation", { name: "Główna nawigacja" });
-  for (const [height, gap] of [
-    [812, 8],
-    [874, 20],
-    [812, 8],
+  for (const [height, topInset, gap] of [
+    [812, 62, 8], // Older installation with a gap below the viewport.
+    [874, 62, 20],
+    [812, 62, 8],
+    [812, 0, 20], // The status bar occupies the missing 62px at the top.
   ]) {
     await page.setViewportSize({ width: 402, height });
+    await page.evaluate((top) => {
+      document.documentElement.style.setProperty("--sab", "34px");
+      document.documentElement.style.setProperty("--sat", top + "px");
+    }, topInset);
     await expect(nav).toHaveCSS("bottom", gap + "px");
+    await expect(page.locator(".budget-app-viewport")).toHaveCSS(
+      "padding-top",
+      topInset + 18 + "px"
+    );
     const box = (await nav.boundingBox())!;
     expect(Math.round(box.y + box.height)).toBe(height - gap);
     const padding = await page
@@ -101,7 +123,16 @@ test("menu w PWA na iPhonie uwzględnia miejsce już zarezerwowane przez system"
   for (const name of ["Płatności", "Ten miesiąc", "Dodaj"]) {
     await nav.getByRole("button", { name, exact: true }).click();
     await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
-    await expect(nav).toHaveCSS("bottom", "8px");
+    await expect(nav).toHaveCSS("bottom", "20px");
+  }
+  for (const fontSize of [16, 24]) {
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size + "px";
+    }, fontSize);
+    for (const name of ["Dodaj", "Płatności", "Ten miesiąc"]) {
+      const label = (await nav.getByText(name, { exact: true }).boundingBox())!;
+      expect(label.y + label.height).toBeLessThanOrEqual(812 - 34);
+    }
   }
 });
 

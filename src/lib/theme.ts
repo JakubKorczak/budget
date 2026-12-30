@@ -22,10 +22,12 @@ export function getPreferredTheme(): AppTheme {
 
 export function applyTheme(theme: AppTheme) {
   const isDark = theme === "dark";
+  const themeColor = isDark ? "#13243e" : "#daedff";
   document.documentElement.classList.toggle("dark", isDark);
   document.documentElement.style.colorScheme = theme;
+  document.documentElement.style.setProperty("--theme-color", themeColor);
 
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", isDark ? "#13243e" : "#daedff");
+    ?.setAttribute("content", themeColor);
 }

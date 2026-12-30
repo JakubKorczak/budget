@@ -22,6 +22,15 @@
   --track: #dbe5f4;
 }
 
+:root[data-ios-pwa] {
+  --sky-top: var(--theme-color);
+  /* Only older translucent installs can lose the top inset below the page.
+     With the default status bar, the top inset is zero and the gap is above. */
+  --bottom-gap: min(var(--sat), var(--screen-height-difference, 0px));
+  /* The labels are already 14px above the glass edge. */
+  --nav-bottom: max(8px, var(--sab) - 14px - var(--bottom-gap));
+}
+
 .dark {
   --app-screen-fallback: #0b111c;
   --sky-left: #213e75;
@@ -56,6 +65,7 @@ body {
   height: 100dvh;
   background-color: var(--app-screen-fallback);
   background-image:
+    linear-gradient(to bottom, var(--sky-top, transparent), transparent 80px),
     linear-gradient(to top, var(--app-screen-fallback), transparent var(--sab)),
     radial-gradient(
       ellipse 96% 33% at 108% -2%,
