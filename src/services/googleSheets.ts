@@ -726,6 +726,13 @@ export function getCachedSalaryCategoriesSnapshot(
 }
 
 export function clearSalaryCategoriesCache(month?: string): void {
+  if (month) {
+    categoryGridCache.delete(`salary:${month}`);
+  } else {
+    for (const key of categoryGridCache.keys()) {
+      if (key.startsWith("salary:")) categoryGridCache.delete(key);
+    }
+  }
   if (typeof window === "undefined") {
     return;
   }
@@ -930,10 +937,11 @@ export async function getAmount(
 export async function getCategoryBudgetStatus(
   category: string,
   month: string,
+  entryType: BudgetEntryType,
   signal?: AbortSignal
 ): Promise<CategoryBudgetAmounts> {
   try {
-    const { rowData, startRow } = await getCategoryGrid(month, "expense");
+    const { rowData, startRow } = await getCategoryGrid(month, entryType);
     const normalizedCategory = category.trim().toLowerCase();
 
     let categoryRowIndex = -1;
@@ -957,11 +965,14 @@ export async function getCategoryBudgetStatus(
     const values: Array<string | number | null> =
       response.data.values?.[0] ?? [];
 
-    return {
-      planned: normalizeAmountValue(values[0]),
-      actual: normalizeAmountValue(values[1]),
-      difference: normalizeAmountValue(values[2]),
-    };
+    const planned = normalizeAmountValue(values[0]);
+    const actual = normalizeAmountValue(values[1]);
+    // The progress view uses a positive difference for the amount still needed.
+    const difference =
+      entryType === "salary"
+        ? normalizeAmountValue(planned - actual)
+        : normalizeAmountValue(values[2]);
+    return { planned, actual, difference };
   } catch (error) {
     console.error("Error fetching category budget status:", error);
     throw error;

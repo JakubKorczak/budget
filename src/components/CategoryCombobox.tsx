@@ -105,6 +105,13 @@ export function CategoryCombobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={placeholder}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus({ preventScroll: true });
+          }
+        }}
         className="overflow-hidden rounded-2xl p-0"
         align={inline ? "center" : "start"}
         side="bottom"
@@ -117,7 +124,7 @@ export function CategoryCombobox({
           maxWidth: "calc(100vw - 32px)",
         }}
       >
-        <div className="p-3 border-b border-border flex items-center gap-2">
+        <label className="p-3 border-b border-border flex items-center gap-2">
           <Search className="size-4 text-muted-foreground" />
           <Input
             aria-label={searchPlaceholder}
@@ -126,7 +133,7 @@ export function CategoryCombobox({
             placeholder={searchPlaceholder}
             className="border-0 shadow-none focus-visible:ring-0 h-10 p-0"
           />
-        </div>
+        </label>
         <div
           className="overflow-y-auto overscroll-contain"
           style={{

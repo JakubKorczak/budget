@@ -189,6 +189,48 @@ test.describe("edycja na iPhonie", () => {
     hasTouch: true,
   });
 
+  test("lista kategorii przewija się bez aktywowania wyszukiwarki", async ({
+    page,
+  }) => {
+    await page.route("https://sheets.googleapis.com/**", async (route) => {
+      const url = decodeURIComponent(route.request().url());
+      if (!url.includes("/values/Wzorzec kategorii!")) {
+        return route.fallback();
+      }
+      await route.fulfill({
+        json: {
+          values: [
+            ["nazwa kategorii"],
+            ["Dom"],
+            ...Array.from({ length: 25 }, (_, i) => [`Pozycja ${i + 1}`]),
+            ["Zakupy"],
+          ],
+        },
+      });
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Wybierz kategorię..." }).tap();
+    const picker = page.getByRole("dialog");
+    const search = picker.getByRole("textbox", { name: "Szukaj kategorii..." });
+    const last = picker.getByRole("button", { name: "Zakupy" });
+    await expect(search).toBeVisible();
+    await expect(picker).toBeFocused();
+    await expect(last).not.toBeInViewport();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await expect(search).not.toBeFocused();
+
+    await search.tap();
+    await expect(search).toBeFocused();
+    await page.keyboard.type("zak");
+    await expect(picker.getByRole("button")).toHaveText(["Zakupy"]);
+    await last.tap();
+    await expect(picker).toHaveCount(0);
+    await page.getByRole("button", { name: "Zakupy" }).tap();
+    await expect(picker).toBeFocused();
+    await expect(search).toHaveValue("");
+  });
+
   test("kalkulator nie zasłania kwoty i ustępuje miejsca nawigacji po edycji", async ({
     page,
   }) => {
@@ -455,6 +497,54 @@ test("po wyborze kategorii pokazuje realizację jej planu", async ({ page }) => 
   await expect(summary).toContainText("Plan1000,00 zł");
   await expect(summary).toContainText("Wydano250,00 zł");
   await expect(summary).toContainText("Pozostało 750,00 zł");
+});
+
+test("wynagrodzenie pokazuje miesięczny plan wybranej pozycji i odświeża wpływy", async ({
+  page,
+}) => {
+  let planned = 6000;
+  let received = 4500;
+  await page.route("https://sheets.googleapis.com/**", async (route) => {
+    const url = decodeURIComponent(route.request().url());
+    if (!url.includes("!C60:E60")) return route.fallback();
+    await route.fulfill({
+      json: { values: [[planned, received, received - planned]] },
+    });
+  });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Wynagrodzenie", exact: true })
+    .click();
+  const summary = page.getByRole("region", {
+    name: "Realizacja planu wynagrodzenia",
+  });
+  await expect(summary).toHaveCount(0);
+  await selectEntry(page, "Wybierz wynagrodzenie...", "Pensja");
+  await expect(summary).toContainText("75%");
+  await expect(summary).toContainText("Plan6000,00 zł");
+  await expect(summary).toContainText("Otrzymano4500,00 zł");
+  await expect(summary).toContainText("Do planu brakuje 1500,00 zł");
+
+  received = 6000;
+  await expect(summary).toContainText("Plan zrealizowany w całości");
+  received = 6300;
+  await expect(summary).toContainText("105%");
+  await expect(summary).toContainText("Powyżej planu o 300,00 zł");
+
+  planned = 0;
+  await expect(summary).toContainText("Brak planu");
+  await expect(summary).toContainText("Wpływ poza planem");
+  await expect(summary).not.toContainText("%");
+  received = 0;
+  await expect(summary).toContainText("Nie zaplanowano tego wynagrodzenia");
+
+  const otherMonth = MONTHS[(new Date().getMonth() + 1) % 12];
+  await page.getByRole("combobox", { name: "Zmień miesiąc" }).click();
+  await page.getByRole("option", { name: otherMonth }).click();
+  await expect(
+    page.getByRole("button", { name: "Wybierz wynagrodzenie..." })
+  ).toBeVisible();
+  await expect(summary).toHaveCount(0);
 });
 
 test("ekran miesiąca pokazuje podsumowanie i zachowuje szkic formularza", async ({
@@ -790,7 +880,7 @@ async function mockSheets(context: BrowserContext) {
     if (url.includes("/values/") && url.includes("!B58:B70")) {
       await route.fulfill({
         contentType: "application/json",
-        body: JSON.stringify({ values: [["Pensja"]] }),
+        body: JSON.stringify({ values: [["Premia"], [], ["Pensja"]] }),
       });
       return;
     }
@@ -805,6 +895,20 @@ async function mockSheets(context: BrowserContext) {
     const today = new Date();
     const month = MONTHS[today.getMonth()];
     const valueOffset = today.getDate() + 6;
+    const salaryGrid = {
+      startRow: 57,
+      rowData: [
+        { values: [{ formattedValue: "Premia" }] },
+        {},
+        { values: [{ formattedValue: "Pensja" }] },
+      ],
+    };
+    if (url.includes("ranges=") && url.includes("!B58:B70")) {
+      await route.fulfill({
+        json: { sheets: [{ properties: { title: month }, data: [salaryGrid] }] },
+      });
+      return;
+    }
     const isExpenseCategoryGrid =
       url.includes("ranges=") &&
       url.includes("!B79:B257") &&
@@ -817,10 +921,7 @@ async function mockSheets(context: BrowserContext) {
             properties: { title: month },
             data: isExpenseCategoryGrid
               ? [buildGrid(78, "Zakupy", 0)]
-              : [
-                  buildGrid(57, "Pensja", valueOffset),
-                  buildGrid(78, "Zakupy", valueOffset),
-                ],
+              : [salaryGrid, buildGrid(78, "Zakupy", valueOffset)],
           },
         ],
       }),
