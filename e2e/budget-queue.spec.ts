@@ -67,29 +67,88 @@ test("dolna nawigacja pozostaje w całości widoczna nad dolnym obszarem iPhone"
         .boundingBox())!;
       expect(save.y + save.height).toBeLessThan(box.y);
     }
-
-    const outerCanvas = await page.evaluate(() => ({
-      htmlColor: getComputedStyle(document.documentElement).backgroundColor,
-      htmlImage: getComputedStyle(document.documentElement).backgroundImage,
-      bodyColor: getComputedStyle(document.body).backgroundColor,
-      bodyImage: getComputedStyle(document.body).backgroundImage,
-      rootImage: getComputedStyle(document.getElementById("root")!)
-        .backgroundImage,
-    }));
-    expect(outerCanvas).toMatchObject({
-      htmlColor: "rgb(0, 0, 0)",
-      htmlImage: "none",
-      bodyColor: "rgb(0, 0, 0)",
-      bodyImage: "none",
-    });
-    expect(outerCanvas.rootImage).not.toBe("none");
-
-    const manifest = await page.evaluate(async () => {
-      const response = await fetch("/manifest.json");
-      return (await response.json()) as { background_color: string };
-    });
-    expect(manifest.background_color).toBe("#000000");
   }
+});
+
+test("tło PWA wypełnia obie krawędzie, nagłówek pozostaje ostry", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const manifest = await page.evaluate(async () =>
+    (await fetch("/manifest.json")).json()
+  );
+  expect(manifest.background_color).toBe("#f1f5fc");
+  expect(manifest.theme_color).toBe("#daedff");
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--sat", "62px");
+    document.documentElement.style.setProperty("--sab", "34px");
+  });
+  for (const [mode, color] of [
+    ["jasny", "rgb(241, 245, 252)"],
+    ["ciemny", "rgb(11, 17, 28)"],
+  ]) {
+    if (mode === "ciemny")
+      await page.getByRole("button", { name: "Włącz ciemny motyw" }).click();
+    for (const selector of ["html", "body", "#root"]) {
+      await expect(page.locator(selector)).toHaveCSS("background-color", color);
+    }
+    await expect(page.locator("#root")).not.toHaveCSS(
+      "background-image",
+      "none"
+    );
+    await expect(page.locator(".budget-app-shell")).toHaveCSS(
+      "mask-image",
+      "none"
+    );
+    for (const name of ["Dodaj", "Płatności", "Ten miesiąc"]) {
+      await page
+        .getByRole("navigation")
+        .getByRole("button", { name, exact: true })
+        .click();
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toBeVisible();
+      expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(78);
+      await expect(
+        page.getByRole("button", { name: /Włącz .* motyw/ })
+      ).toHaveCSS("backdrop-filter", "none");
+    }
+  }
+});
+
+test("odświeżanie gestem pobiera dane bez komunikatu o sukcesie", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Wybierz kategorię..." })
+  ).toBeEnabled();
+  await selectEntry(page, "Wybierz kategorię...", "Zakupy");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const price = page.getByRole("textbox", { name: "Kwota" });
+  await price.fill("120+10");
+  await price.blur();
+  let requests = 0;
+  await context.route("https://sheets.googleapis.com/**", async (route) => {
+    if (
+      decodeURIComponent(route.request().url()).includes(
+        "/values/Wzorzec kategorii!"
+      )
+    )
+      requests++;
+    await route.fallback();
+  });
+  expect(await dispatchPullGesture(page, 0, 100, 220)).toBe(true);
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  await expect(page.locator("main > header")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
+  await expect(price).toHaveValue("120+10");
+  await expect(page.getByText("Odświeżanie danych...")).toBeHidden();
+  await expect(page.getByText("Dane zostały odświeżone")).toHaveCount(0, {
+    timeout: 500,
+  });
 });
 
 test("zmiana typu zachowuje szkic, motyw i aktywną zakładkę", async ({
@@ -144,26 +203,70 @@ test.describe("edycja na iPhonie", () => {
     // Simulate the visual viewport above the keyboard, including Safari's pan.
     await page.evaluate(() => {
       const viewport = window.visualViewport!;
+      // A standalone window can shrink innerHeight without resizing the layout.
+      Object.defineProperty(window, "innerHeight", {
+        value: 456,
+        configurable: true,
+      });
       Object.defineProperties(viewport, {
         height: { value: 456, configurable: true },
         offsetTop: { value: 24, configurable: true },
       });
       viewport.dispatchEvent(new Event("resize"));
     });
+    const ribbon = page.getByRole("group", { name: "Działania na kwocie" });
+    await expect(ribbon.getByRole("button")).toHaveCount(2);
     await expect
       .poll(async () => {
-        const button = (await plus.boundingBox())!;
-        return button.y + button.height;
+        const box = (await ribbon.boundingBox())!;
+        return Math.round(box.y + box.height);
       })
-      .toBeLessThan(480);
-    const input = (await price.boundingBox())!;
-    expect(input.y).toBeGreaterThanOrEqual(24);
-    expect(input.y + input.height).toBeLessThan((await plus.boundingBox())!.y);
+      .toBe(472);
     await plus.tap();
     await expect(price).toHaveValue("120+");
+    await page.keyboard.type("10");
+    await page.getByRole("button", { name: "Wstaw znak -" }).tap();
+    await page.keyboard.type("5");
+    await expect(price).toHaveValue("120+10-5");
+    await expect(price).toBeFocused();
+    const input = (await price.boundingBox())!;
+    expect(input.y).toBeGreaterThanOrEqual(24);
+    expect(input.y + input.height).toBeLessThan(
+      (await ribbon.boundingBox())!.y
+    );
+    const save = page.getByRole("button", { name: "Zapisz wydatek" });
+    await expect
+      .poll(async () => {
+        const box = (await save.boundingBox())!;
+        return box.y + box.height;
+      })
+      .toBeLessThan((await ribbon.boundingBox())!.y);
     await price.blur();
     await expect(page.getByRole("navigation")).toBeVisible();
     await expect(plus).toBeHidden();
+  });
+
+  test("gdy rozmiar okna się nie zmienia, znaki są tuż pod kwotą", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: "Wynagrodzenie", exact: true })
+      .click();
+    const price = page.getByRole("textbox", { name: "Kwota" });
+    await price.fill("123");
+    const minus = page.getByRole("button", { name: "Wstaw znak -" });
+    await expect
+      .poll(async () => {
+        const amount = (await price.boundingBox())!;
+        const symbol = (await minus.boundingBox())!;
+        return Math.abs(symbol.y - (amount.y + amount.height));
+      })
+      .toBeLessThan(48);
+    await minus.tap();
+    await expect(price).toHaveValue("123-");
+    await price.blur();
+    await expect(page.getByRole("navigation")).toBeVisible();
   });
 });
 
@@ -212,10 +315,26 @@ test("przy powiększonym tekście pozostaje miejsce na kwotę i trzy zakładki",
   }
 });
 
+test("zbyt długa formuła pozostaje do poprawienia w polu kwoty", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await selectEntry(page, "Wybierz kategorię...", "Zakupy");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const price = page.getByPlaceholder("0.00");
+  const expression = "1+".repeat(50) + "1";
+  await price.fill(expression);
+  await page.getByRole("button", { name: "Zapisz wydatek" }).click();
+  await expect(page.getByText(/Skróć działanie/)).toBeVisible();
+  await expect(price).toHaveValue(expression);
+  await expect(page.getByRole("button", { name: "Zakupy" })).toBeVisible();
+});
+
 test("formularz jest gotowy na kolejny wydatek przed odpowiedzią Apps Script", async ({
   context,
   page,
 }) => {
+  let submitted: unknown;
   let snapshotRequests = 0;
   await context.route("https://sheets.googleapis.com/**", async (route) => {
     const url = decodeURIComponent(route.request().url());
@@ -233,6 +352,7 @@ test("formularz jest gotowy na kolejny wydatek przed odpowiedzią Apps Script", 
     const payload = JSON.parse(request.postData() || "{}") as {
       commands: Array<{ commandId: string; desired: unknown }>;
     };
+    submitted = payload.commands[0].desired;
     await responseGate;
     await route.fulfill({
       contentType: "application/json",
@@ -249,13 +369,18 @@ test("formularz jest gotowy na kolejny wydatek przed odpowiedzią Apps Script", 
 
   await page.goto("/");
   await selectEntry(page, "Wybierz kategorię...", "Zakupy");
-  await page.getByPlaceholder("0.00").fill("100+20");
+  await page.getByPlaceholder("0.00").fill("100+20,50-5");
   await page.getByRole("button", { name: "Zapisz wydatek" }).click();
 
   await expect(page.getByRole("button", { name: "Wybierz kategorię..." })).toBeEnabled();
   await expect(page.getByPlaceholder("0.00")).toHaveValue("");
   expect(snapshotRequests).toBe(1);
   releaseResponse?.();
+  await expect.poll(() => submitted).toEqual({
+    mode: "formula",
+    formula: "=100+20,50-5",
+    amount: 115.5,
+  });
 });
 
 test("po wyborze kategorii pokazuje realizację jej planu", async ({ page }) => {

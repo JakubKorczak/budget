@@ -23,7 +23,29 @@ describe("budget expression parser", () => {
     });
   });
 
-  it("returns the final numeric value for a regular expression", () => {
-    expect(parsePriceInput("100+20")).toEqual({ mode: "value", amount: 120 });
+  it.each([
+    ["100+20", "=100+20"],
+    [" 12,50 + 3 - 1.25 ", "=12.50+3-1.25"],
+    ["-5-2", "=-5-2"],
+    ["=12-2", "=12-2"],
+  ])("keeps the calculation %s in the spreadsheet", (input, formula) => {
+    expect(parsePriceInput(input)).toEqual({ mode: "formula", formula });
   });
+
+  it.each(["12,50", "-12,50", "0", "+5"])(
+    "saves a single amount %s as a number",
+    (input) => {
+      expect(parsePriceInput(input)).toEqual({
+        mode: "value",
+        amount: Number(input.replace(",", ".")),
+      });
+    }
+  );
+
+  it.each(["12+", "1--2", "==2+3", "=2+", "12,345+1"])(
+    "rejects incomplete or invalid calculations %s",
+    (input) => {
+      expect(parsePriceInput(input)).toBeNull();
+    }
+  );
 });

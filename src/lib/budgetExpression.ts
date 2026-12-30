@@ -45,7 +45,8 @@ export function evaluateLinearExpression(expression: string): number | null {
   for (const token of tokens) {
     const numericValue = Number.parseFloat(token.value);
     if (!Number.isFinite(numericValue)) return null;
-    total = token.operator === "+" ? total + numericValue : total - numericValue;
+    total =
+      token.operator === "+" ? total + numericValue : total - numericValue;
   }
   return Number.parseFloat((Math.round(total * 100) / 100).toFixed(2));
 }
@@ -53,20 +54,24 @@ export function evaluateLinearExpression(expression: string): number | null {
 export function parsePriceInput(value: string): ParsedPriceInput | null {
   if (!value?.trim()) return null;
   const trimmed = value.trim();
-  if (trimmed.startsWith("=")) {
-    const tokens = tokenizeLinearExpression(trimmed.slice(1));
-    if (!tokens) return null;
+  const explicitFormula = trimmed.startsWith("=");
+  const tokens = tokenizeLinearExpression(
+    explicitFormula ? trimmed.slice(1) : trimmed
+  );
+  if (!tokens) return null;
+  if (explicitFormula || tokens.length > 1) {
     const serialized = tokens
       .map((token, index) => {
         const prefix =
           index === 0 ? (token.operator === "-" ? "-" : "") : token.operator;
-        return `${prefix}${token.value}`;
+        return `${prefix}${token.value.replace(/\.$/, "")}`;
       })
       .join("");
     return { mode: "formula", formula: `=${serialized}` };
   }
-  const amount = evaluateLinearExpression(trimmed);
-  return amount === null ? null : { mode: "value", amount };
+  const [token] = tokens;
+  const amount = Number(token.value) * (token.operator === "-" ? -1 : 1);
+  return Number.isFinite(amount) ? { mode: "value", amount } : null;
 }
 
 export function formatDecimalDotsToCommas(value: string): string {

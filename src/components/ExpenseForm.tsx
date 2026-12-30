@@ -1,12 +1,12 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type RefObject,
 } from "react";
-import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/utils";
 import {
@@ -129,36 +129,36 @@ function usePreventPullToRefresh(isActive: boolean) {
 }
 
 type CalculatorRibbonProps = {
-  onInsertSymbol: (symbol: "=" | "+" | "-") => void;
+  onInsertSymbol: (symbol: "+" | "-") => void;
   disabled?: boolean;
-  className?: string;
+  mobile: boolean;
 };
 
 function CalculatorRibbon({
   onInsertSymbol,
   disabled,
-  className,
+  mobile,
 }: CalculatorRibbonProps) {
-  const buttons: Array<{ label: string; value: "=" | "+" | "-" }> = [
-    { label: "=", value: "=" },
-    { label: "+", value: "+" },
-    { label: "-", value: "-" },
-  ];
-
   return (
-    <div className={cn("mb-3 flex gap-2 rounded-2xl bg-track p-2", className)}>
-      {buttons.map((button) => (
+    <div
+      role="group"
+      aria-label="Działania na kwocie"
+      className={cn(
+        "flex basis-full gap-2 rounded-2xl bg-track p-2",
+        mobile && "mobile-calculator"
+      )}
+    >
+      {(["+", "-"] as const).map((symbol) => (
         <button
-          key={button.value}
+          key={symbol}
           type="button"
           className="min-h-11 flex-1 rounded-xl bg-card py-1 text-lg font-semibold text-foreground shadow-sm transition hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={() => onInsertSymbol(button.value)}
+          onClick={() => onInsertSymbol(symbol)}
           onMouseDown={(event) => event.preventDefault()}
-          onTouchStart={(event) => event.preventDefault()}
           disabled={disabled}
-          aria-label={`Wstaw znak ${button.label}`}
+          aria-label={`Wstaw znak ${symbol}`}
         >
-          {button.label}
+          {symbol}
         </button>
       ))}
     </div>
@@ -203,7 +203,13 @@ export function ExpenseForm({
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [dayCacheVersion, setDayCacheVersion] = useState(0);
   const [isPriceFocused, setIsPriceFocused] = useState(false);
-  const [isIosDevice, setIsIosDevice] = useState(false);
+  const [mobileCalculator] = useState(
+    () =>
+      /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 0 &&
+        (navigator.platform === "MacIntel" ||
+          window.matchMedia("(pointer: coarse)").matches))
+  );
   const [isEnqueueing, setIsEnqueueing] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(
     () => initialDraft?.month ?? getCurrentMonth()
@@ -377,33 +383,62 @@ export function ExpenseForm({
     };
   }, [selectedCategory, selectedDay, selectedMonth]);
 
-  useEffect(() => {
-    if (typeof navigator === "undefined") {
-      return;
-    }
-    setIsIosDevice(/iPhone|iPad|iPod/i.test(navigator.userAgent));
-  }, []);
-
-  useEffect(() => {
-    if (!isIosDevice || !isPriceFocused) return;
+  useLayoutEffect(() => {
+    if (!mobileCalculator || !isPriceFocused) return;
     const viewport = window.visualViewport;
     const root = document.documentElement;
+    const shell = scrollContainerRef.current;
+    const input = priceInputRef.current;
+    const ribbon = shell?.querySelector<HTMLElement>(".mobile-calculator");
+    const save = input?.form?.querySelector('button[type="submit"]');
+    if (!shell || !input || !ribbon) return;
+
+    // In standalone mode innerHeight may already exclude the keyboard.
+    // Position the bar from the visible edge in page coordinates instead.
     const updateKeyboard = () => {
-      const offset = viewport
-        ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
-        : 0;
-      root.style.setProperty("--keyboard-offset", offset + "px");
-      priceInputRef.current?.scrollIntoView({ block: "nearest" });
+      const docked = viewport && viewport.height < root.clientHeight - 1;
+      root.toggleAttribute("data-keyboard-open", Boolean(docked));
+      if (!docked) {
+        root.style.removeProperty("--calculator-clearance");
+        root.style.removeProperty("--keyboard-edge");
+        return;
+      }
+
+      const edge = viewport.offsetTop + viewport.height;
+      root.style.setProperty("--keyboard-edge", edge + window.scrollY + "px");
+      const clearance =
+        Math.max(0, shell.clientHeight - edge) + ribbon.offsetHeight + 20;
+      root.style.setProperty("--calculator-clearance", clearance + "px");
+      // Keep Save reachable too, giving the amount priority on short screens.
+      save?.scrollIntoView({ block: "nearest" });
+      input.scrollIntoView({ block: "nearest" });
     };
     updateKeyboard();
+    // Some WebKit versions update the geometry only after the opening animation,
+    // or never report an inset. Keep the inline fallback within reach in that case.
+    const settled = window.setTimeout(() => {
+      updateKeyboard();
+      if (!root.hasAttribute("data-keyboard-open")) {
+        ribbon.scrollIntoView({ block: "nearest" });
+      }
+    }, 400);
+    // Longer expressions wrap below the label while the keyboard stays open.
+    const observer = new ResizeObserver(updateKeyboard);
+    if (ribbon.parentElement) observer.observe(ribbon.parentElement);
+    window.addEventListener("resize", updateKeyboard);
     viewport?.addEventListener("resize", updateKeyboard);
     viewport?.addEventListener("scroll", updateKeyboard);
     return () => {
+      observer.disconnect();
+      window.clearTimeout(settled);
+      window.removeEventListener("resize", updateKeyboard);
       viewport?.removeEventListener("resize", updateKeyboard);
       viewport?.removeEventListener("scroll", updateKeyboard);
-      root.style.removeProperty("--keyboard-offset");
+      root.removeAttribute("data-keyboard-open");
+      root.style.removeProperty("--keyboard-edge");
+      root.style.removeProperty("--calculator-clearance");
     };
-  }, [isIosDevice, isPriceFocused]);
+  }, [mobileCalculator, isPriceFocused, scrollContainerRef]);
 
   const sanitizePriceInput = useCallback((value: string) => {
     if (!value) {
@@ -423,16 +458,9 @@ export function ExpenseForm({
   }, []);
 
   const handleInsertSymbol = useCallback(
-    (symbol: "=" | "+" | "-") => {
+    (symbol: "+" | "-") => {
       const currentValue = form.getValues("price") ?? "";
-      let nextValue: string;
-
-      if (symbol === "=") {
-        const withoutEquals = currentValue.replace(/=/g, "").trimStart();
-        nextValue = sanitizePriceInput(`=${withoutEquals}`);
-      } else {
-        nextValue = sanitizePriceInput(`${currentValue}${symbol}`);
-      }
+      const nextValue = sanitizePriceInput(`${currentValue}${symbol}`);
 
       form.setValue("price", nextValue, {
         shouldDirty: true,
@@ -510,10 +538,9 @@ export function ExpenseForm({
               entryType,
             });
 
-            if (selectedCategory) {
+            if (selectedCategory && !userEditedPriceRef.current) {
               const entry = amounts[selectedCategory];
               loadedCellBaseRef.current = dayAmountToCanonical(entry);
-              userEditedPriceRef.current = false;
               if (entry?.formula) {
                 form.setValue(
                   "price",
@@ -541,7 +568,6 @@ export function ExpenseForm({
       ]);
 
       setDayCacheVersion((version) => version + 1);
-      toast.success("Dane zostały odświeżone");
     } catch (error) {
       console.error("Błąd podczas odświeżania danych:", error);
       toast.error("Nie udało się odświeżyć danych");
@@ -561,7 +587,8 @@ export function ExpenseForm({
 
   usePullToRefresh(
     handlePullRefresh,
-    !isCategoryPickerOpen &&
+    !isPriceFocused &&
+      !isCategoryPickerOpen &&
       !isDayPickerOpen &&
       !isMonthPickerOpen &&
       !isEnqueueing,
@@ -577,16 +604,31 @@ export function ExpenseForm({
       if (!parsed) {
         form.setError("price", {
           type: "manual",
-          message:
-            "Wpisz poprawne działanie (cyfry oraz znaki +, - lub rozpocznij od = aby wysłać formułę)",
+          message: "Wpisz kwotę lub działanie ze znakami + i −, np. 20+5,50-2.",
         });
         return;
       }
 
-      const formulaResult =
+      if (parsed.mode === "formula" && parsed.formula.length > 100) {
+        form.setError("price", {
+          type: "manual",
+          message:
+            "Skróć działanie. Formuła może mieć do 100 znaków wraz ze znakiem „=”.",
+        });
+        return;
+      }
+
+      const amount =
         parsed.mode === "formula"
           ? evaluateLinearExpression(parsed.formula.slice(1))
-          : null;
+          : parsed.amount;
+      if (amount === null || !Number.isFinite(amount)) {
+        form.setError("price", {
+          type: "manual",
+          message: "Nie udało się obliczyć kwoty.",
+        });
+        return;
+      }
 
       setIsEnqueueing(true);
       try {
@@ -602,7 +644,7 @@ export function ExpenseForm({
               : {
                   mode: "formula",
                   formula: formatDecimalDotsToCommas(parsed.formula),
-                  amount: formulaResult ?? 0,
+                  amount,
                 },
         });
         form.reset({
@@ -741,12 +783,9 @@ export function ExpenseForm({
     entryType,
   ]);
 
-  const showDesktopRibbon = !isIosDevice;
-  const showMobileRibbon = isIosDevice && isPriceFocused;
-
   return (
     <>
-      <header className="mb-[18px]">
+      <header className="mb-[18px]" aria-busy={isPullRefreshing}>
         <div className="flex items-center justify-between gap-3 px-1">
           <h1 className="screen-title">Dodaj wpis</h1>
           <ThemeToggle theme={theme} onToggle={onThemeToggle} />
@@ -799,12 +838,6 @@ export function ExpenseForm({
             <Banknote aria-hidden="true" /> Wynagrodzenie
           </button>
         </div>
-        {isPullRefreshing && (
-          <div className="mt-2 flex items-center text-sm text-muted-foreground">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Odświeżanie danych...
-          </div>
-        )}
       </header>
       {errorMessage && (
         <div className="mb-4 rounded-r-lg border-l-4 border-red-500 bg-red-50 p-3 dark:bg-red-950/50">
@@ -1148,9 +1181,9 @@ export function ExpenseForm({
                         <Loader2 className="absolute right-12 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin text-blue-500" />
                       )}
                     </div>
-                    {showDesktopRibbon && (
+                    {(!mobileCalculator || isPriceFocused) && (
                       <CalculatorRibbon
-                        className="mb-0 basis-full"
+                        mobile={mobileCalculator}
                         onInsertSymbol={handleInsertSymbol}
                         disabled={isLoadingAmount || isEnqueueing}
                       />
@@ -1174,21 +1207,6 @@ export function ExpenseForm({
           </form>
         </Form>
       )}
-
-      {showMobileRibbon && typeof document !== "undefined"
-        ? createPortal(
-            <div className="mobile-calculator pointer-events-none fixed inset-x-0 z-50 px-4">
-              <div className="pointer-events-auto mx-auto w-full max-w-md">
-                <CalculatorRibbon
-                  onInsertSymbol={handleInsertSymbol}
-                  disabled={isLoadingAmount || isEnqueueing}
-                  className="mb-0 shadow-xl"
-                />
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
     </>
   );
 }

@@ -1,18 +1,10 @@
 .budget-app-shell {
-  scroll-padding-block: calc(var(--sat) + 12px) var(--nav-clearance);
-}
-
-/* Soften scrolling text under the glass, including on reduced GPU settings. */
-body:not(:has(.mobile-calculator)) .budget-app-shell {
-  mask-image: linear-gradient(
-    #000 calc(100% - var(--nav-clearance)),
-    rgb(0 0 0 / 30%) calc(100% - var(--nav-clearance) + 32px)
-  );
+  scroll-padding-block: calc(var(--sat) + 18px) var(--nav-clearance);
 }
 
 .budget-app-viewport {
   min-height: 100%;
-  padding: max(calc(var(--sat) + 8px), clamp(14px, 4.5vh, 38px))
+  padding: max(calc(var(--sat) + 18px), clamp(14px, 4.5vh, 38px))
     max(18px, env(safe-area-inset-right)) var(--nav-clearance)
     max(18px, env(safe-area-inset-left));
   overflow-wrap: anywhere;
@@ -48,7 +40,7 @@ body:not(:has(.mobile-calculator)) .budget-app-shell {
 @supports (
   (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-  .glass {
+  .budget-bottom-nav.glass {
     background: var(--glass);
     -webkit-backdrop-filter: blur(24px) saturate(170%);
     backdrop-filter: blur(24px) saturate(170%);
@@ -85,7 +77,7 @@ body:not(:has(.mobile-calculator)) .budget-app-shell {
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .glass {
+  .budget-bottom-nav.glass {
     background: var(--card);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -101,7 +93,7 @@ body:not(:has(.mobile-calculator)) .budget-app-shell {
 
 @media (max-height: 700px) {
   .budget-app-viewport {
-    padding-top: max(calc(var(--sat) + 8px), 12px);
+    padding-top: max(calc(var(--sat) + 18px), 12px);
   }
 }
 
@@ -168,15 +160,20 @@ body:not(:has(.mobile-calculator)) .budget-app-shell {
   }
 }
 
-/* On iOS the calculator temporarily takes the bar's place above the keyboard. */
+/* Keep the controls next to the amount if the keyboard reports no geometry. */
 :root:has(.mobile-calculator) {
-  --nav-clearance: calc(
-    max(var(--sab), var(--keyboard-offset, 0px)) + 4.5rem + 16px
-  );
+  --nav-clearance: var(--calculator-clearance, 50dvh);
 }
 
-.mobile-calculator {
-  bottom: calc(max(var(--sab), var(--keyboard-offset, 0px)) + 8px);
+:root[data-keyboard-open] .mobile-calculator {
+  position: absolute;
+  z-index: 50;
+  inset-inline: 16px;
+  top: var(--keyboard-edge);
+  transform: translateY(calc(-100% - 8px));
+  margin-inline: auto;
+  max-width: 408px;
+  box-shadow: 0 4px 16px var(--shadow);
 }
 
 body:has(.mobile-calculator) .budget-bottom-nav {

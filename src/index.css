@@ -48,14 +48,15 @@ body,
 
 html,
 body {
-  position: fixed;
-  background-color: #000;
+  background-color: var(--app-screen-fallback);
   -webkit-text-size-adjust: 100%;
 }
 
 #root {
+  height: 100dvh;
   background-color: var(--app-screen-fallback);
   background-image:
+    linear-gradient(to top, var(--app-screen-fallback), transparent var(--sab)),
     radial-gradient(
       ellipse 96% 33% at 108% -2%,
       var(--sky-right),
@@ -78,7 +79,6 @@ body {
 
   color-scheme: light;
   color: var(--foreground);
-  background-color: #000;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;

@@ -4,8 +4,8 @@
   "description": "Zarządzaj wydatkami domowymi z synchronizacją Google Sheets",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#f1f5fc",
+  "theme_color": "#daedff",
   "orientation": "portrait",
   "icons": [
     {
