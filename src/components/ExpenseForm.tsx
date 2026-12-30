@@ -1,13 +1,14 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type RefObject,
 } from "react";
 
+import { createPortal } from "react-dom";
+import { useKeyboardRibbon } from "@/lib/useKeyboardRibbon";
 import { cn } from "@/lib/utils";
 import {
   evaluateLinearExpression,
@@ -132,15 +133,18 @@ type CalculatorRibbonProps = {
   onInsertSymbol: (symbol: "+" | "-") => void;
   disabled?: boolean;
   mobile: boolean;
+  ribbonRef: RefObject<HTMLDivElement | null>;
 };
 
 function CalculatorRibbon({
   onInsertSymbol,
   disabled,
   mobile,
+  ribbonRef,
 }: CalculatorRibbonProps) {
-  return (
+  const controls = (
     <div
+      ref={ribbonRef}
       role="group"
       aria-label="Działania na kwocie"
       className={cn(
@@ -163,6 +167,7 @@ function CalculatorRibbon({
       ))}
     </div>
   );
+  return mobile ? createPortal(controls, document.body) : controls;
 }
 
 // Schemat walidacji formularza
@@ -383,62 +388,11 @@ export function ExpenseForm({
     };
   }, [selectedCategory, selectedDay, selectedMonth]);
 
-  useLayoutEffect(() => {
-    if (!mobileCalculator || !isPriceFocused) return;
-    const viewport = window.visualViewport;
-    const root = document.documentElement;
-    const shell = scrollContainerRef.current;
-    const input = priceInputRef.current;
-    const ribbon = shell?.querySelector<HTMLElement>(".mobile-calculator");
-    const save = input?.form?.querySelector('button[type="submit"]');
-    if (!shell || !input || !ribbon) return;
-
-    // In standalone mode innerHeight may already exclude the keyboard.
-    // Position the bar from the visible edge in page coordinates instead.
-    const updateKeyboard = () => {
-      const docked = viewport && viewport.height < root.clientHeight - 1;
-      root.toggleAttribute("data-keyboard-open", Boolean(docked));
-      if (!docked) {
-        root.style.removeProperty("--calculator-clearance");
-        root.style.removeProperty("--keyboard-edge");
-        return;
-      }
-
-      const edge = viewport.offsetTop + viewport.height;
-      root.style.setProperty("--keyboard-edge", edge + window.scrollY + "px");
-      const clearance =
-        Math.max(0, shell.clientHeight - edge) + ribbon.offsetHeight + 20;
-      root.style.setProperty("--calculator-clearance", clearance + "px");
-      // Keep Save reachable too, giving the amount priority on short screens.
-      save?.scrollIntoView({ block: "nearest" });
-      input.scrollIntoView({ block: "nearest" });
-    };
-    updateKeyboard();
-    // Some WebKit versions update the geometry only after the opening animation,
-    // or never report an inset. Keep the inline fallback within reach in that case.
-    const settled = window.setTimeout(() => {
-      updateKeyboard();
-      if (!root.hasAttribute("data-keyboard-open")) {
-        ribbon.scrollIntoView({ block: "nearest" });
-      }
-    }, 400);
-    // Longer expressions wrap below the label while the keyboard stays open.
-    const observer = new ResizeObserver(updateKeyboard);
-    if (ribbon.parentElement) observer.observe(ribbon.parentElement);
-    window.addEventListener("resize", updateKeyboard);
-    viewport?.addEventListener("resize", updateKeyboard);
-    viewport?.addEventListener("scroll", updateKeyboard);
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(settled);
-      window.removeEventListener("resize", updateKeyboard);
-      viewport?.removeEventListener("resize", updateKeyboard);
-      viewport?.removeEventListener("scroll", updateKeyboard);
-      root.removeAttribute("data-keyboard-open");
-      root.style.removeProperty("--keyboard-edge");
-      root.style.removeProperty("--calculator-clearance");
-    };
-  }, [mobileCalculator, isPriceFocused, scrollContainerRef]);
+  const ribbonRef = useKeyboardRibbon(
+    mobileCalculator && isPriceFocused,
+    priceInputRef,
+    scrollContainerRef
+  );
 
   const sanitizePriceInput = useCallback((value: string) => {
     if (!value) {
@@ -474,30 +428,12 @@ export function ExpenseForm({
           return;
         }
         const caretPos = nextValue.length;
-        input.focus();
+        if (!mobileCalculator) input.focus({ preventScroll: true });
         input.setSelectionRange(caretPos, caretPos);
       });
     },
-    [form, sanitizePriceInput]
+    [form, mobileCalculator, sanitizePriceInput]
   );
-
-  const handlePriceFocus = useCallback(() => {
-    setIsPriceFocused(true);
-  }, []);
-
-  const handlePriceBlur = useCallback(() => {
-    requestAnimationFrame(() => {
-      const input = priceInputRef.current;
-      if (!input) {
-        setIsPriceFocused(false);
-        return;
-      }
-
-      if (typeof document !== "undefined" && document.activeElement !== input) {
-        setIsPriceFocused(false);
-      }
-    });
-  }, []);
 
   usePreventPullToRefresh(
     isCategoryPickerOpen || isDayPickerOpen || isMonthPickerOpen
@@ -1157,12 +1093,10 @@ export function ExpenseForm({
                             userEditedPriceRef.current = true;
                             fieldProps.onChange(sanitized);
                           }}
-                          onFocus={() => {
-                            handlePriceFocus();
-                          }}
+                          onFocus={() => setIsPriceFocused(true)}
                           onBlur={() => {
                             fieldProps.onBlur();
-                            handlePriceBlur();
+                            setIsPriceFocused(false);
                           }}
                           disabled={isLoadingAmount}
                           className={cn(
@@ -1184,6 +1118,7 @@ export function ExpenseForm({
                     {(!mobileCalculator || isPriceFocused) && (
                       <CalculatorRibbon
                         mobile={mobileCalculator}
+                        ribbonRef={ribbonRef}
                         onInsertSymbol={handleInsertSymbol}
                         disabled={isLoadingAmount || isEnqueueing}
                       />

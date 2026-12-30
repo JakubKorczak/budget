@@ -198,8 +198,6 @@ test.describe("edycja na iPhonie", () => {
     const price = page.getByRole("textbox", { name: "Kwota" });
     await price.fill("120");
     const plus = page.getByRole("button", { name: "Wstaw znak +" });
-    await expect(plus).toBeVisible();
-    await expect(page.locator("nav")).toBeHidden();
     // Simulate the visual viewport above the keyboard, including Safari's pan.
     await page.evaluate(() => {
       const viewport = window.visualViewport!;
@@ -215,6 +213,8 @@ test.describe("edycja na iPhonie", () => {
       viewport.dispatchEvent(new Event("resize"));
     });
     const ribbon = page.getByRole("group", { name: "Działania na kwocie" });
+    await expect(ribbon).toHaveCSS("position", "fixed");
+    await expect(page.getByRole("navigation")).toBeHidden();
     await expect(ribbon.getByRole("button")).toHaveCount(2);
     await expect
       .poll(async () => {
@@ -222,6 +222,11 @@ test.describe("edycja na iPhonie", () => {
         return Math.round(box.y + box.height);
       })
       .toBe(472);
+    await price.evaluate((input) => {
+      input.addEventListener("blur", () =>
+        input.setAttribute("data-blurred", "true")
+      );
+    });
     await plus.tap();
     await expect(price).toHaveValue("120+");
     await page.keyboard.type("10");
@@ -229,6 +234,7 @@ test.describe("edycja na iPhonie", () => {
     await page.keyboard.type("5");
     await expect(price).toHaveValue("120+10-5");
     await expect(price).toBeFocused();
+    expect(await price.getAttribute("data-blurred")).toBeNull();
     const input = (await price.boundingBox())!;
     expect(input.y).toBeGreaterThanOrEqual(24);
     expect(input.y + input.height).toBeLessThan(
@@ -246,7 +252,7 @@ test.describe("edycja na iPhonie", () => {
     await expect(plus).toBeHidden();
   });
 
-  test("gdy rozmiar okna się nie zmienia, znaki są tuż pod kwotą", async ({
+  test("pasek reaguje na klawiaturę bez przewijania i znika mimo aktywnego pola", async ({
     page,
   }) => {
     await page.goto("/");
@@ -254,19 +260,74 @@ test.describe("edycja na iPhonie", () => {
       .getByRole("button", { name: "Wynagrodzenie", exact: true })
       .click();
     const price = page.getByRole("textbox", { name: "Kwota" });
+    const ribbon = page.getByRole("group", { name: "Działania na kwocie" });
     await price.fill("123");
-    const minus = page.getByRole("button", { name: "Wstaw znak -" });
-    await expect
-      .poll(async () => {
-        const amount = (await price.boundingBox())!;
-        const symbol = (await minus.boundingBox())!;
-        return Math.abs(symbol.y - (amount.y + amount.height));
-      })
-      .toBeLessThan(48);
-    await minus.tap();
-    await expect(price).toHaveValue("123-");
-    await price.blur();
+    await expect(ribbon).toBeHidden();
     await expect(page.getByRole("navigation")).toBeVisible();
+
+    // Change the visible area without any resize or scroll event.
+    const setHeight = (height: number) =>
+      page.evaluate((value) => {
+        Object.defineProperty(window.visualViewport!, "height", {
+          value,
+          configurable: true,
+        });
+      }, height);
+    await setHeight(480);
+    await expect(ribbon).toBeVisible({ timeout: 300 });
+    const bottom = async () => {
+      const box = (await ribbon.boundingBox())!;
+      return Math.round(box.y + box.height);
+    };
+    expect(await bottom()).toBe(472);
+    await page.getByRole("button", { name: "Wstaw znak -" }).tap();
+    await expect(price).toHaveValue("123-");
+    await expect(price).toBeFocused();
+    // A small residual inset is possible even with the keyboard dismissed.
+    await setHeight(818);
+    await expect(ribbon).toBeHidden({ timeout: 300 });
+    await expect(price).toBeFocused();
+    await expect(page.getByRole("navigation")).toBeVisible();
+    // Only innerHeight changes on this opening.
+    await setHeight(852);
+    await page.evaluate(() => {
+      Object.defineProperty(window, "innerHeight", {
+        value: 440,
+        configurable: true,
+      });
+    });
+    await expect(ribbon).toBeVisible({ timeout: 300 });
+    expect(await bottom()).toBe(432);
+    await price.blur();
+    await expect(ribbon).toBeHidden();
+  });
+
+  test("pasek jest nieruchomy przy przewijaniu i zmianie wysokości całego okna PWA", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await selectEntry(page, "Wybierz kategorię...", "Zakupy");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const price = page.getByRole("textbox", { name: "Kwota" });
+    await price.fill("120");
+    await page.setViewportSize({ width: 393, height: 456 });
+    const ribbon = page.getByRole("group", { name: "Działania na kwocie" });
+    await expect(ribbon).toBeVisible();
+    const initial = (await ribbon.boundingBox())!;
+    expect(Math.round(initial.y + initial.height)).toBe(448);
+    const shell = page.locator(".budget-app-shell");
+    await expect
+      .poll(() => shell.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await shell.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await expect.poll(() => shell.evaluate((el) => el.scrollTop)).toBe(0);
+    expect(await ribbon.boundingBox()).toEqual(initial);
+    await expect(price).toBeFocused();
+    await page.setViewportSize({ width: 393, height: 852 });
+    await expect(ribbon).toBeHidden();
+    await expect(price).toBeFocused();
   });
 });
 

@@ -160,24 +160,26 @@
   }
 }
 
-/* Keep the controls next to the amount if the keyboard reports no geometry. */
-:root:has(.mobile-calculator) {
-  --nav-clearance: var(--calculator-clearance, 50dvh);
-}
-
-:root[data-keyboard-open] .mobile-calculator {
-  position: absolute;
-  z-index: 50;
+/* The keyboard toolbar lives outside the scrolling form. */
+.mobile-calculator {
+  position: fixed;
+  top: 0;
   inset-inline: 16px;
-  top: var(--keyboard-edge);
-  transform: translateY(calc(-100% - 8px));
+  z-index: 50;
+  transform: translate3d(0, calc(var(--keyboard-edge) - 100% - 8px), 0);
   margin-inline: auto;
   max-width: 408px;
   box-shadow: 0 4px 16px var(--shadow);
+  touch-action: manipulation;
 }
 
-body:has(.mobile-calculator) .budget-bottom-nav {
+:root:not([data-keyboard-open]) .mobile-calculator,
+:root[data-keyboard-open] .budget-bottom-nav {
   visibility: hidden;
+}
+
+:root[data-keyboard-open] {
+  --nav-clearance: var(--calculator-clearance);
 }
 
 /* Radix reports the space from the trigger to the viewport edge. */
