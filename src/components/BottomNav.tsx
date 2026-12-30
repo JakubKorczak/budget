@@ -26,13 +26,27 @@ export function BottomNav({
   useLayoutEffect(() => {
     const nav = ref.current!;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() => {
+    const iosPwa = "standalone" in navigator && navigator.standalone === true;
+    const measure = () => {
       root.style.setProperty("--nav-height", nav.offsetHeight + "px");
-    });
+      if (iosPwa) {
+        // iOS may already reserve space below the standalone viewport.
+        // The labels also sit 14px above the bottom of the glass.
+        const reserved = Math.max(0, window.screen.height - root.clientHeight);
+        root.style.setProperty(
+          "--nav-bottom",
+          `max(8px, calc(var(--sab) - 14px - ${reserved}px))`
+        );
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(nav);
+    if (iosPwa) observer.observe(root);
     return () => {
       observer.disconnect();
       root.style.removeProperty("--nav-height");
+      if (iosPwa) root.style.removeProperty("--nav-bottom");
     };
   }, []);
 

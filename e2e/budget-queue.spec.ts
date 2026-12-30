@@ -70,6 +70,41 @@ test("dolna nawigacja pozostaje w całości widoczna nad dolnym obszarem iPhone"
   }
 });
 
+test("menu w PWA na iPhonie uwzględnia miejsce już zarezerwowane przez system", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    Object.defineProperty(screen, "height", { value: 874 });
+  });
+  await page.setViewportSize({ width: 402, height: 812 });
+  await page.goto("/");
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--sab", "34px");
+    document.documentElement.style.setProperty("--sat", "62px");
+  });
+  const nav = page.getByRole("navigation", { name: "Główna nawigacja" });
+  for (const [height, gap] of [
+    [812, 8],
+    [874, 20],
+    [812, 8],
+  ]) {
+    await page.setViewportSize({ width: 402, height });
+    await expect(nav).toHaveCSS("bottom", gap + "px");
+    const box = (await nav.boundingBox())!;
+    expect(Math.round(box.y + box.height)).toBe(height - gap);
+    const padding = await page
+      .locator(".budget-app-viewport")
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+    expect(padding).toBe(box.height + gap + 16);
+  }
+  for (const name of ["Płatności", "Ten miesiąc", "Dodaj"]) {
+    await nav.getByRole("button", { name, exact: true }).click();
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
+    await expect(nav).toHaveCSS("bottom", "8px");
+  }
+});
+
 test("tło PWA wypełnia obie krawędzie, nagłówek pozostaje ostry", async ({
   page,
 }) => {
