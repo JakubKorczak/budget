@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback, useEffect, useRef } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { ChevronsUpDown, Check, Search } from "lucide-react";
 
 import type { Category } from "@/types/expense";
@@ -15,6 +15,8 @@ interface CategoryComboboxProps {
   searchPlaceholder?: string;
   emptyMessage?: string;
   disabled?: boolean;
+  id?: string;
+  inline?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -52,46 +54,18 @@ export function CategoryCombobox({
   searchPlaceholder = "Szukaj kategorii...",
   emptyMessage = "Brak kategorii dla tego filtra",
   disabled,
+  id,
+  inline = false,
   onOpenChange,
 }: CategoryComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [contentWidth, setContentWidth] = useState<number | null>(null);
   const sections = useMemo(
     () => buildSections(categories, search),
     [categories, search]
   );
   const selectedLabel = value?.trim().length ? value : placeholder;
   const hasResults = sections.length > 0;
-
-  const syncContentWidth = useCallback(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-    const triggerWidth = triggerRef.current?.offsetWidth ?? 0;
-    if (!triggerWidth) {
-      setContentWidth(null);
-      return;
-    }
-    const maxWidth = Math.max(0, window.innerWidth - 32);
-    setContentWidth(Math.min(triggerWidth, maxWidth));
-  }, []);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(syncContentWidth);
-    window.addEventListener("resize", syncContentWidth);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", syncContentWidth);
-    };
-  }, [syncContentWidth]);
-
-  useEffect(() => {
-    if (open) {
-      requestAnimationFrame(syncContentWidth);
-    }
-  }, [open, syncContentWidth]);
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -108,38 +82,58 @@ export function CategoryCombobox({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
-          ref={triggerRef}
+          id={id}
+          aria-label={selectedLabel}
           type="button"
-          variant="outline"
-          className="w-full h-12 justify-between font-normal"
+          variant={inline ? "ghost" : "outline"}
+          className={
+            inline
+              ? "min-h-11 flex-auto justify-end rounded-lg p-0 text-right font-normal text-muted-foreground hover:bg-transparent"
+              : "w-full justify-between px-4 text-left font-normal"
+          }
           disabled={disabled}
         >
-          <span className={cn(!value && "text-muted-foreground")}>
+          <span
+            className={cn(
+              "min-w-0 wrap-anywhere",
+              !value && "text-muted-foreground"
+            )}
+          >
             {selectedLabel}
           </span>
           <ChevronsUpDown className="size-4 opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="p-0"
-        align="start"
+        className="overflow-hidden rounded-2xl p-0"
+        align={inline ? "center" : "start"}
         side="bottom"
-        avoidCollisions={false}
+        avoidCollisions
+        collisionPadding={12}
         style={{
-          width: contentWidth ?? undefined,
-          maxWidth: contentWidth ?? undefined,
+          width: inline
+            ? "min(25rem, 100vw - 32px)"
+            : "var(--radix-popover-trigger-width)",
+          maxWidth: "calc(100vw - 32px)",
         }}
       >
         <div className="p-3 border-b border-border flex items-center gap-2">
           <Search className="size-4 text-muted-foreground" />
           <Input
+            aria-label={searchPlaceholder}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={searchPlaceholder}
             className="border-0 shadow-none focus-visible:ring-0 h-10 p-0"
           />
         </div>
-        <div className="max-h-96 overflow-y-auto overscroll-contain">
+        <div
+          className="overflow-y-auto overscroll-contain"
+          style={{
+            maxHeight:
+              "clamp(6rem, var(--radix-popover-content-available-height) - 5rem - var(--picker-inset, 0px), 24rem)",
+          }}
+        >
           {hasResults ? (
             sections.map((section) => (
               <div key={section.groupName}>
@@ -152,7 +146,7 @@ export function CategoryCombobox({
                     type="button"
                     className={cn(
                       "w-full flex items-center justify-between px-3 py-3 text-left text-base",
-                      "hover:bg-accent focus-visible:outline-none",
+                      "hover:bg-accent focus-visible:bg-accent wrap-anywhere",
                       value === item
                         ? "text-blue-600 font-semibold dark:text-blue-400"
                         : "text-popover-foreground"

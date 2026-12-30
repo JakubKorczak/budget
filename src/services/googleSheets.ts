@@ -500,6 +500,14 @@ function buildMonthlyDashboardCacheKey(month: string): string {
   return `${MONTH_DASHBOARD_CACHE_PREFIX}:${new Date().getFullYear()}:${month}`;
 }
 
+export function removeMonthlyDashboardCache(month: string) {
+  try {
+    window.localStorage.removeItem(buildMonthlyDashboardCacheKey(month));
+  } catch {
+    // W razie braku dostępu do pamięci nadal odświeżamy dane React Query.
+  }
+}
+
 export function getCachedMonthlyDashboardSnapshot(
   month: string
 ): MonthlyDashboardSnapshot | null {

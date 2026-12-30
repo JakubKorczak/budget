@@ -27,5 +27,5 @@ export function applyTheme(theme: AppTheme) {
 
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", "#000000");
+    ?.setAttribute("content", isDark ? "#13243e" : "#daedff");
 }

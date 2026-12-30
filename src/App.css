@@ -1,0 +1,204 @@
+.budget-app-shell {
+  scroll-padding-block: calc(var(--sat) + 12px) var(--nav-clearance);
+}
+
+/* Soften scrolling text under the glass, including on reduced GPU settings. */
+body:not(:has(.mobile-calculator)) .budget-app-shell {
+  mask-image: linear-gradient(
+    #000 calc(100% - var(--nav-clearance)),
+    rgb(0 0 0 / 30%) calc(100% - var(--nav-clearance) + 32px)
+  );
+}
+
+.budget-app-viewport {
+  min-height: 100%;
+  padding: max(calc(var(--sat) + 8px), clamp(14px, 4.5vh, 38px))
+    max(18px, env(safe-area-inset-right)) var(--nav-clearance)
+    max(18px, env(safe-area-inset-left));
+  overflow-wrap: anywhere;
+}
+
+.login-screen {
+  height: 100%;
+  overflow-y: auto;
+  padding: calc(var(--sat) + 5rem) 1rem calc(var(--sab) + 2rem);
+}
+
+.sheet {
+  border-radius: 1.45rem;
+  background: var(--card);
+  box-shadow: 0 6px 21px -12px var(--shadow);
+}
+
+.screen-title {
+  font-size: clamp(1.5rem, 7.7vw, 1.875rem);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  font-weight: 720;
+}
+
+.glass {
+  background: var(--card);
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 2px var(--glass-edge),
+    0 3px 9px -5px var(--shadow);
+}
+
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+  }
+}
+
+.budget-bottom-nav {
+  position: fixed;
+  inset-inline: max(16px, env(safe-area-inset-left))
+    max(16px, env(safe-area-inset-right));
+  bottom: var(--nav-bottom);
+  z-index: 40;
+  margin-inline: auto;
+  max-width: 394px;
+  padding: 5px;
+  border-radius: 36px;
+  box-shadow:
+    inset 0 1px 2px var(--glass-edge),
+    inset 0 -2px 3px #ffffff21,
+    0 7px 24px -6px var(--shadow),
+    0 1px 5px #15456210;
+}
+
+.nav-indicator {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / 3);
+  border-radius: 36px;
+  background: var(--selection);
+  box-shadow:
+    inset 0 1px 2px var(--glass-edge),
+    0 2px 6px -4px var(--shadow);
+  transition: transform 210ms cubic-bezier(0.22, 0.85, 0.3, 1);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass {
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .nav-indicator,
+  .glass {
+    border-color: currentColor;
+    border-style: solid;
+    border-width: 1px;
+  }
+}
+
+@media (max-height: 700px) {
+  .budget-app-viewport {
+    padding-top: max(calc(var(--sat) + 8px), 12px);
+  }
+}
+
+.entry-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  border-radius: 26px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.entry-types button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 180ms;
+}
+
+.entry-types svg {
+  width: 18px;
+  height: 18px;
+}
+
+.entry-types button[aria-pressed="true"] {
+  background: var(--selection);
+  color: var(--tint);
+  box-shadow: 0 2px 6px -2px var(--shadow);
+}
+
+.entry-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  min-width: 0;
+}
+
+.entry-row [data-slot="form-label"] {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 520;
+  gap: 10px;
+}
+
+.entry-row label svg {
+  color: var(--tint);
+}
+
+.entry-row [data-slot="form-message"] {
+  flex-basis: 100%;
+  padding-bottom: 8px;
+}
+
+@media (max-width: 22rem) {
+  .entry-types svg {
+    display: none;
+  }
+}
+
+/* On iOS the calculator temporarily takes the bar's place above the keyboard. */
+:root:has(.mobile-calculator) {
+  --nav-clearance: calc(
+    max(var(--sab), var(--keyboard-offset, 0px)) + 4.5rem + 16px
+  );
+}
+
+.mobile-calculator {
+  bottom: calc(max(var(--sab), var(--keyboard-offset, 0px)) + 8px);
+}
+
+body:has(.mobile-calculator) .budget-bottom-nav {
+  visibility: hidden;
+}
+
+/* Radix reports the space from the trigger to the viewport edge. */
+[data-slot="select-content"][data-side="bottom"] {
+  max-height: max(
+    8rem,
+    calc(var(--radix-select-content-available-height) - var(--nav-clearance))
+  );
+}
+
+[data-slot="select-content"][data-side="top"] {
+  max-height: calc(var(--radix-select-content-available-height) - var(--sat));
+}
+
+[data-slot="popover-content"][data-side="bottom"] {
+  --picker-inset: var(--nav-clearance);
+}
+
+[data-slot="popover-content"][data-side="top"] {
+  --picker-inset: var(--sat);
+}

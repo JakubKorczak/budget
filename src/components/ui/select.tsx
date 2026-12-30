@@ -78,7 +78,7 @@ function SelectContent({
           ...style,
         }}
         className={cn(
-          "bg-popover text-popover-foreground border border-border rounded-md shadow-lg",
+          "bg-popover text-popover-foreground border border-border rounded-2xl shadow-lg",
           "relative z-50 max-h-(--radix-select-content-available-height)",
           "w-full max-w-full",
           "origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto",

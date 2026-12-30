@@ -25,65 +25,56 @@ test.beforeEach(async ({ context }) => {
 test("dolna nawigacja pozostaje w całości widoczna nad dolnym obszarem iPhone", async ({
   page,
 }) => {
+  await page.goto("/");
+  await selectEntry(page, "Wybierz kategorię...", "Zakupy");
+  await expect(
+    page.getByRole("region", { name: "Realizacja planu kategorii" })
+  ).toContainText("25%");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   for (const viewport of [
+    { width: 320, height: 568 },
     { width: 393, height: 852 },
     { width: 430, height: 932 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto("/");
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty("--sab", "34px");
-    });
-
     const navigation = page.getByRole("navigation", {
       name: "Główna nawigacja",
     });
-    const actions = navigation.locator(".budget-bottom-nav-actions");
-    const activeButton = navigation.getByRole("button", {
-      name: "Dodaj",
-      exact: true,
-    });
-    const box = await navigation.boundingBox();
-    const actionsBox = await actions.boundingBox();
-    const buttonBox = await activeButton.boundingBox();
+    const buttons = navigation.getByRole("button");
+    await expect(buttons).toHaveText(["Dodaj", "Płatności", "Ten miesiąc"]);
+    await expect(navigation.locator('[aria-current="page"]')).toHaveText(
+      "Dodaj"
+    );
 
-    expect(box).not.toBeNull();
-    expect(actionsBox).not.toBeNull();
-    expect(buttonBox).not.toBeNull();
-    expect(box?.x).toBe(0);
-    expect(box?.width).toBe(viewport.width);
-    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(
-      viewport.height
-    );
-    expect(Math.round((buttonBox?.y ?? 0) - (actionsBox?.y ?? 0))).toBe(6);
-    expect(
-      Math.round(
-        (actionsBox?.y ?? 0) +
-          (actionsBox?.height ?? 0) -
-          (buttonBox?.y ?? 0) -
-          (buttonBox?.height ?? 0)
-      )
-    ).toBe(6);
-    expect(buttonBox?.x).toBe(viewport.width < 420 ? 12 : 16);
-    expect(Math.round((buttonBox?.y ?? 0) + (buttonBox?.height ?? 0))).toBe(
-      viewport.height - 6
-    );
-    expect(
-      Math.round(
-        (box?.y ?? 0) +
-          (box?.height ?? 0) -
-          (actionsBox?.y ?? 0) -
-          (actionsBox?.height ?? 0)
-      )
-    ).toBe(0);
-    await expect(navigation).toHaveCSS("background-color", "rgb(0, 0, 0)");
+    for (const inset of [0, 34]) {
+      await page.evaluate((bottom) => {
+        document.documentElement.style.setProperty("--sab", bottom + "px");
+        const shell = document.querySelector(".budget-app-shell")!;
+        shell.scrollTop = shell.scrollHeight;
+      }, inset);
+      const box = (await navigation.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(16);
+      expect(box.x * 2 + box.width).toBeCloseTo(viewport.width, 0);
+      expect(Math.round(box.y + box.height)).toBe(viewport.height - inset - 8);
+      for (const button of await buttons.all()) {
+        const rect = (await button.boundingBox())!;
+        expect(rect.width).toBeGreaterThanOrEqual(44);
+        expect(rect.height).toBeGreaterThanOrEqual(44);
+        expect(rect.y + rect.height).toBeLessThanOrEqual(box.y + box.height);
+      }
+      const save = (await page
+        .getByRole("button", { name: "Zapisz wydatek" })
+        .boundingBox())!;
+      expect(save.y + save.height).toBeLessThan(box.y);
+    }
 
     const outerCanvas = await page.evaluate(() => ({
       htmlColor: getComputedStyle(document.documentElement).backgroundColor,
       htmlImage: getComputedStyle(document.documentElement).backgroundImage,
       bodyColor: getComputedStyle(document.body).backgroundColor,
       bodyImage: getComputedStyle(document.body).backgroundImage,
-      rootImage: getComputedStyle(document.getElementById("root")!).backgroundImage,
+      rootImage: getComputedStyle(document.getElementById("root")!)
+        .backgroundImage,
     }));
     expect(outerCanvas).toMatchObject({
       htmlColor: "rgb(0, 0, 0)",
@@ -98,6 +89,126 @@ test("dolna nawigacja pozostaje w całości widoczna nad dolnym obszarem iPhone"
       return (await response.json()) as { background_color: string };
     });
     expect(manifest.background_color).toBe("#000000");
+  }
+});
+
+test("zmiana typu zachowuje szkic, motyw i aktywną zakładkę", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const expense = page.getByRole("button", { name: "Wydatek", exact: true });
+  const price = page.getByRole("textbox", { name: "Kwota" });
+  await expect(expense).toHaveAttribute("aria-pressed", "true");
+  await price.fill("120+10");
+  await expense.click();
+  await expect(price).toHaveValue("120+10");
+  await page
+    .getByRole("button", { name: "Wynagrodzenie", exact: true })
+    .click();
+  await expect(price).toHaveValue("");
+  await expense.click();
+  await expect(price).toHaveValue("120+10");
+  await page.getByRole("button", { name: "Włącz ciemny motyw" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Włącz jasny motyw" })
+  ).toBeVisible();
+  for (const name of ["Płatności", "Ten miesiąc", "Dodaj"]) {
+    const nav = page.getByRole("navigation");
+    await nav.getByRole("button", { name, exact: true }).click();
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
+  }
+  await expect(price).toHaveValue("120+10");
+});
+
+test.describe("edycja na iPhonie", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+    viewport: { width: 393, height: 852 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("kalkulator nie zasłania kwoty i ustępuje miejsca nawigacji po edycji", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await selectEntry(page, "Wybierz kategorię...", "Zakupy");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const price = page.getByRole("textbox", { name: "Kwota" });
+    await price.fill("120");
+    const plus = page.getByRole("button", { name: "Wstaw znak +" });
+    await expect(plus).toBeVisible();
+    await expect(page.locator("nav")).toBeHidden();
+    // Simulate the visual viewport above the keyboard, including Safari's pan.
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperties(viewport, {
+        height: { value: 456, configurable: true },
+        offsetTop: { value: 24, configurable: true },
+      });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect
+      .poll(async () => {
+        const button = (await plus.boundingBox())!;
+        return button.y + button.height;
+      })
+      .toBeLessThan(480);
+    const input = (await price.boundingBox())!;
+    expect(input.y).toBeGreaterThanOrEqual(24);
+    expect(input.y + input.height).toBeLessThan((await plus.boundingBox())!.y);
+    await plus.tap();
+    await expect(price).toHaveValue("120+");
+    await price.blur();
+    await expect(page.getByRole("navigation")).toBeVisible();
+    await expect(plus).toBeHidden();
+  });
+});
+
+test("lista dni mieści się nad menu i pozwala wybrać koniec miesiąca", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--sab", "34px")
+  );
+  await page.getByRole("combobox", { name: "Zmień miesiąc" }).click();
+  await page.getByRole("option", { name: "Grudzień" }).click();
+  const day = page.getByRole("combobox", { name: "Dzień" });
+  const nav = await page.getByRole("navigation").boundingBox();
+  await day.click();
+  const list = page.getByRole("listbox");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("End");
+  const last = page.getByRole("option", { name: "31. Gru" });
+  await expect(last).toBeFocused();
+  const box = (await list.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(nav!.y);
+  await last.click();
+  await expect(day).toHaveText("31. Gru");
+});
+
+test("przy powiększonym tekście pozostaje miejsce na kwotę i trzy zakładki", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const price = page.getByRole("textbox", { name: "Kwota" });
+  await price.fill("120");
+  await price.blur();
+  expect((await price.boundingBox())!.width).toBeGreaterThan(160);
+  const shell = page.locator(".budget-app-shell");
+  expect(await shell.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const nav = page.getByRole("navigation");
+  await expect(nav.getByRole("button")).toHaveCount(3);
+  for (const button of await nav.getByRole("button").all()) {
+    expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0
+    );
   }
 });
 
@@ -403,7 +514,7 @@ test("wynagrodzenie korzysta z tej samej nieblokującej kolejki", async ({
   });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Przejdź do wynagrodzeń" }).click();
+  await page.getByRole("button", { name: "Wynagrodzenie", exact: true }).click();
   await selectEntry(page, "Wybierz wynagrodzenie...", "Pensja");
   await page.getByPlaceholder("0.00").fill("5000");
   await page.getByRole("button", { name: "Zapisz wynagrodzenie" }).click();

@@ -3,13 +3,7 @@ import { CircleAlert, KeyRound, LockKeyhole, LogIn } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "./ui/card";
+import { CardContent, CardDescription, CardHeader } from "./ui/card";
 
 interface LoginProps {
   onLogin: (password: string) => void;
@@ -29,16 +23,15 @@ export function Login({ onLogin }: LoginProps) {
   };
 
   return (
-    <div className="login-screen min-h-full bg-linear-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center text-foreground transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950">
-      <Card className="w-full max-w-md shadow-xl">
+    <div className="login-screen flex flex-col text-foreground">
+      <main className="sheet m-auto w-full max-w-sm p-6">
         <CardHeader className="text-center">
-          <CardTitle className="mb-2 flex items-center justify-center gap-3 text-3xl font-bold bg-linear-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent dark:from-blue-400 dark:to-purple-400">
-            <LockKeyhole
-              className="size-8 shrink-0 text-blue-600 dark:text-blue-400"
-              aria-hidden="true"
-            />
-            <span>Budżet Domowy</span>
-          </CardTitle>
+          <h1 className="screen-title flex flex-col items-center gap-3">
+            <span className="rounded-2xl bg-action/10 p-4 text-tint">
+              <LockKeyhole className="size-8" aria-hidden="true" />
+            </span>
+            Budżet Domowy
+          </h1>
           <CardDescription className="text-base mt-2">
             Zaloguj się, aby kontynuować
           </CardDescription>
@@ -77,7 +70,7 @@ export function Login({ onLogin }: LoginProps) {
             </Button>
           </form>
         </CardContent>
-      </Card>
+      </main>
     </div>
   );
 }

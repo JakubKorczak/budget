@@ -9,6 +9,7 @@ Nowoczesna, responsywna aplikacja webowa do zarządzania budżetem domowym z syn
 
 ## ✨ Funkcje
 
+- [Płatności Apple Pay przez Skróty na iPhonie](PLATNOSCI.md) – konfiguracja dwóch telefonów, prywatne kolejki i rozliczanie wydatków
 - 📊 **Synchronizacja z Google Sheets** - Wszystkie dane w jednym miejscu
 - 🎨 **Nowoczesny UI** - shadcn/ui + Tailwind CSS
 - 📱 **Responsywny** - Działa na telefonie, tablecie i komputerze

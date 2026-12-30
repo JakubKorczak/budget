@@ -4,6 +4,7 @@ Prosta aplikacja do zarządzania wydatkami domowymi z synchronizacją z Google S
 
 ## 🚀 Funkcjonalności
 
+- [Płatności Apple Pay przez Skróty na iPhonie](PLATNOSCI.md) – konfiguracja dwóch telefonów, prywatne kolejki i rozliczanie wydatków
 - ✅ Formularz dodawania wydatków (kategoria, dzień, koszt)
 - ✅ Synchronizacja z Google Sheets
 - ✅ Automatyczne pobieranie kategorii z arkusza "Wzorzec kategorii"

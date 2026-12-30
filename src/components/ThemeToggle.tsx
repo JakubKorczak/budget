@@ -1,7 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 
 import type { AppTheme } from "@/lib/theme";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 interface ThemeToggleProps {
@@ -10,23 +9,16 @@ interface ThemeToggleProps {
   className?: string;
 }
 
-export function ThemeToggle({
-  theme,
-  onToggle,
-  className,
-}: ThemeToggleProps) {
+export function ThemeToggle({ theme, onToggle, className }: ThemeToggleProps) {
   const isDark = theme === "dark";
   const label = isDark ? "Włącz jasny motyw" : "Włącz ciemny motyw";
 
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="glass"
       size="icon-sm"
-      className={cn(
-        "rounded-full border-border/80 bg-card/80 text-foreground shadow-sm backdrop-blur-sm",
-        className
-      )}
+      className={className}
       onClick={onToggle}
       aria-label={label}
       title={label}

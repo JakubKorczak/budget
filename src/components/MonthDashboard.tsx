@@ -15,11 +15,9 @@ import {
   Loader2,
   RefreshCw,
   ReceiptText,
-  WalletCards,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { buildMonthlyDashboardModel } from "@/lib/monthlyDashboard";
 import type { AppTheme } from "@/lib/theme";
@@ -153,7 +151,10 @@ export function MonthDashboard({
 
   if (queueRecords === null || (!model && query.isPending)) {
     return (
-      <Card className="flex min-h-[32rem] items-center justify-center">
+      <div
+        role="status"
+        className="sheet flex min-h-60 items-center justify-center p-5 text-center"
+      >
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <Loader2 className="size-8 animate-spin text-blue-500" />
           <p>
@@ -162,26 +163,31 @@ export function MonthDashboard({
               : "Ładowanie podsumowania miesiąca..."}
           </p>
         </div>
-      </Card>
+      </div>
     );
   }
 
   if (!model) {
     return (
-      <Card className="min-h-[24rem]">
-        <CardHeader>
-          <CardTitle>Ten miesiąc</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section>
+        <header className="mb-5 flex items-center justify-between gap-2">
+          <h1 className="screen-title">Ten miesiąc</h1>
+          <ThemeToggle theme={theme} onToggle={onThemeToggle} />
+        </header>
+        <div className="sheet space-y-4 p-4">
           <div className="rounded-xl border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-100">
             Nie udało się pobrać podsumowania miesiąca.
           </div>
-          <Button type="button" onClick={() => void refresh()} className="w-full">
+          <Button
+            type="button"
+            onClick={() => void refresh()}
+            className="w-full"
+          >
             <RefreshCw className="size-4" />
             Spróbuj ponownie
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     );
   }
 
@@ -193,126 +199,180 @@ export function MonthDashboard({
       ? "bg-red-500"
       : model.paceState === "warning"
         ? "bg-amber-500"
-        : "bg-blue-500";
+        : "bg-linear-to-r from-blue-600 to-sky-400";
 
   return (
-    <Card className="w-full shadow-lg" role="region" aria-label="Podsumowanie bieżącego miesiąca">
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-3">
+    <section aria-label="Podsumowanie bieżącego miesiąca">
+      <header className="mb-[18px] px-1">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-xl sm:text-2xl">
-              <WalletCards className="size-6 text-blue-600 dark:text-blue-400" />
-              Ten miesiąc
-            </CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">{model.periodLabel}</p>
+            <h1 className="screen-title">Ten miesiąc</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {model.periodLabel}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="glass"
               size="icon-sm"
-              className="rounded-full"
               onClick={() => void refresh()}
               disabled={query.isFetching || !canFetchCleanSnapshot}
               aria-label="Odśwież podsumowanie"
             >
-              <RefreshCw className={query.isFetching ? "size-4 animate-spin" : "size-4"} />
+              <RefreshCw
+                className={query.isFetching ? "size-5 animate-spin" : "size-5"}
+              />
             </Button>
             <ThemeToggle theme={theme} onToggle={onThemeToggle} />
           </div>
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
-            Dane z {new Date(model.fetchedAt).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}
+            Dane z{" "}
+            {new Date(model.fetchedAt).toLocaleTimeString("pl-PL", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
           </span>
           {model.problemCount > 0 ? (
             <button
               type="button"
               onClick={onOpenEntries}
-              className="rounded-full border border-red-300 bg-red-50 px-2.5 py-1 font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+              className="min-h-11 rounded-full border border-red-300 bg-red-50 px-2.5 py-1 font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
             >
-              {pendingLabel(model.pendingCount)} · {problemLabel(model.problemCount)}
+              {pendingLabel(model.pendingCount)} ·{" "}
+              {problemLabel(model.problemCount)}
             </button>
           ) : (
-            <span className="rounded-full border border-border bg-muted px-2.5 py-1 font-medium text-foreground">
+            <span
+              className={
+                model.pendingCount
+                  ? "font-medium text-tint"
+                  : "text-muted-foreground"
+              }
+            >
               {pendingLabel(model.pendingCount)}
             </span>
           )}
         </div>
-      </CardHeader>
+      </header>
 
-      <CardContent className="space-y-4">
+      <div className="space-y-3">
         {model.isOptimistic && (
           <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
-            Kwoty uwzględniają {model.pendingCount} lokalnie {model.pendingCount === 1 ? "zapisany wpis" : "zapisane wpisy"}.
+            Kwoty uwzględniają {model.pendingCount} lokalnie{" "}
+            {model.pendingCount === 1 ? "zapisany wpis" : "zapisane wpisy"}.
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <section className="sheet px-5 py-4" aria-labelledby="remaining-title">
+          <p id="remaining-title" className="font-medium text-muted-foreground">
+            {model.remaining >= 0
+              ? "Zostało do wydania"
+              : "Wydano ponad przychody"}
+          </p>
+          <p
+            className={`mt-1 text-[clamp(1.75rem,9.7vw,2.375rem)] leading-tight font-bold tracking-tight tabular-nums ${model.remaining < 0 ? "text-red-600 dark:text-red-400" : ""}`}
+          >
+            {currencyFormatter.format(Math.abs(model.remaining))}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+            <CalendarDays className="size-4" />
+            Bezpiecznie dziennie:{" "}
+            <strong className="text-foreground">
+              {currencyFormatter.format(model.safeDaily)}
+            </strong>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Pozostało {model.daysRemaining} dni, licząc dzisiaj.
+          </p>
+        </section>
+
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-3">
           <MetricCard
-            icon={<Banknote className="size-4 text-emerald-600 dark:text-emerald-400" />}
+            icon={
+              <Banknote className="size-4 text-emerald-600 dark:text-emerald-400" />
+            }
             label="Przychody"
             actual={model.actualIncome}
             planned={model.plannedIncome}
           />
           <MetricCard
-            icon={<ReceiptText className="size-4 text-blue-600 dark:text-blue-400" />}
+            icon={
+              <ReceiptText className="size-4 text-blue-600 dark:text-blue-400" />
+            }
             label="Wydatki"
             actual={model.actualExpenses}
             planned={model.plannedExpenses}
           />
         </div>
 
-        <section className="rounded-2xl border border-border bg-muted/45 p-4" aria-labelledby="remaining-title">
-          <p id="remaining-title" className="text-sm text-muted-foreground">
-            {model.remaining >= 0 ? "Zostało do wydania" : "Wydano ponad przychody"}
-          </p>
-          <p className={model.remaining < 0 ? "mt-1 text-3xl font-bold tabular-nums text-red-600 dark:text-red-400" : "mt-1 text-3xl font-bold tabular-nums"}>
-            {currencyFormatter.format(Math.abs(model.remaining))}
-          </p>
-          <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarDays className="size-4" />
-            Bezpiecznie dziennie: <strong className="text-foreground">{currencyFormatter.format(model.safeDaily)}</strong>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">Pozostało {model.daysRemaining} dni, licząc dzisiaj.</p>
-        </section>
-
-        <section className="rounded-2xl border border-border p-4" aria-labelledby="pace-title">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="pace-title" className="text-sm font-semibold">Tempo wydatków</h2>
+        <section className="sheet p-4" aria-labelledby="pace-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="pace-title" className="text-sm font-semibold">
+              Tempo wydatków
+            </h2>
             <span className="text-sm font-semibold tabular-nums">
-              {model.spendingProgress === null ? "Brak planu" : `${percentageFormatter.format(model.spendingProgress)}%`}
+              {model.spendingProgress === null
+                ? "Brak planu"
+                : `${percentageFormatter.format(model.spendingProgress)}%`}
             </span>
           </div>
-          <div className="relative mt-4 h-3 rounded-full bg-muted" aria-hidden="true">
+          <div
+            className="relative mt-4 h-2 rounded-full bg-track"
+            aria-hidden="true"
+          >
             {model.spendingProgress !== null && (
-              <div className={`h-full rounded-full transition-[width] ${progressColor}`} style={{ width: `${spendingWidth}%` }} />
+              <div
+                className={`h-full rounded-full transition-[width] ${progressColor}`}
+                style={{ width: `${spendingWidth}%` }}
+              />
             )}
-            <div className="absolute -top-1 h-5 w-0.5 bg-foreground" style={{ left: `${timePosition}%` }} />
+            <div
+              className="absolute -top-1 h-4 w-0.5 bg-foreground"
+              style={{ left: `${timePosition}%` }}
+            />
           </div>
           <div className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
-            <span>Wydano {model.spendingProgress === null ? "—" : `${percentageFormatter.format(model.spendingProgress)}%`}</span>
+            <span>
+              Wydano{" "}
+              {model.spendingProgress === null
+                ? "—"
+                : `${percentageFormatter.format(model.spendingProgress)}%`}
+            </span>
             <span>Czas {percentageFormatter.format(model.timeProgress)}%</span>
           </div>
         </section>
 
         <section aria-labelledby="alerts-title">
-          <div className="mb-2 flex items-center gap-2">
+          <div className="mb-2 flex items-center gap-2 px-1 pt-1">
             <CircleAlert className="size-4 text-amber-600" />
-            <h2 id="alerts-title" className="text-sm font-semibold">Alerty</h2>
+            <h2 id="alerts-title" className="text-sm font-semibold">
+              Alerty
+            </h2>
           </div>
           {alerts.length ? (
             <div className="space-y-2">
               {alerts.map((alert) => {
                 const content = (
                   <>
-                    <span className="block text-sm font-semibold">{alert.title}</span>
-                    <span className="mt-0.5 block text-xs opacity-85">{alert.detail}</span>
+                    <span className="block text-sm font-semibold">
+                      {alert.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs opacity-85">
+                      {alert.detail}
+                    </span>
                   </>
                 );
-                const className = `w-full rounded-xl border p-3 text-left ${alertToneClass(alert.tone)}`;
+                const className = `w-full rounded-2xl px-4 py-2.5 text-left ${alertToneClass(alert.tone)}`;
                 return alert.actionable ? (
-                  <button key={alert.key} type="button" onClick={onOpenEntries} className={className}>
+                  <button
+                    key={alert.key}
+                    type="button"
+                    onClick={onOpenEntries}
+                    className={className}
+                  >
                     {content}
                   </button>
                 ) : (
@@ -332,20 +392,39 @@ export function MonthDashboard({
         {(queueSnapshot.offline || query.isError) && (
           <p className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
             <Clock3 className="size-3.5" />
-            {queueSnapshot.offline ? "Tryb offline — pokazujemy ostatnie dane i zmiany lokalne." : "Odświeżenie nie powiodło się — pokazujemy ostatnie poprawne dane."}
+            {queueSnapshot.offline
+              ? "Tryb offline — pokazujemy ostatnie dane i zmiany lokalne."
+              : "Odświeżenie nie powiodło się — pokazujemy ostatnie poprawne dane."}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
-function MetricCard({ icon, label, actual, planned }: { icon: React.ReactNode; label: string; actual: number; planned: number }) {
+function MetricCard({
+  icon,
+  label,
+  actual,
+  planned,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  actual: number;
+  planned: number;
+}) {
   return (
-    <div className="rounded-2xl border border-border p-3">
-      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">{icon}{label}</div>
-      <p className="mt-2 text-lg font-bold tabular-nums">{currencyFormatter.format(actual)}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">Plan {currencyFormatter.format(planned)}</p>
+    <div className="sheet p-4">
+      <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+        {icon}
+        {label}
+      </div>
+      <p className="mt-2 text-xl font-bold tracking-tight tabular-nums">
+        {currencyFormatter.format(actual)}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        Plan {currencyFormatter.format(planned)}
+      </p>
     </div>
   );
 }
@@ -356,28 +435,57 @@ function buildAlerts(
 ): AlertItem[] {
   const alerts: AlertItem[] = [];
   if (model.problemCount > 0) {
-    alerts.push({ key: "problems", tone: "danger", title: "Synchronizacja wymaga decyzji", detail: `${model.problemCount} ${model.problemCount === 1 ? "wpis ma problem" : "wpisy mają problem"}. Dotknij, aby rozwiązać.`, actionable: true });
+    alerts.push({
+      key: "problems",
+      tone: "danger",
+      title: "Synchronizacja wymaga decyzji",
+      detail: `${model.problemCount} ${model.problemCount === 1 ? "wpis ma problem" : "wpisy mają problem"}. Dotknij, aby rozwiązać.`,
+      actionable: true,
+    });
   }
   if (model.pendingCount > 0) {
-    alerts.push({ key: "pending", tone: "info", title: `${model.pendingCount} ${model.pendingCount === 1 ? "wpis oczekuje" : "wpisy oczekują"}`, detail: queueSnapshot.offline ? "Zostaną wysłane po powrocie internetu." : "Trwa zapisywanie w arkuszu." });
+    alerts.push({
+      key: "pending",
+      tone: "info",
+      title: `${model.pendingCount} ${model.pendingCount === 1 ? "wpis oczekuje" : "wpisy oczekują"}`,
+      detail: queueSnapshot.offline
+        ? "Zostaną wysłane po powrocie internetu."
+        : "Trwa zapisywanie w arkuszu.",
+    });
   }
   for (const row of model.overBudgetCategories) {
-    alerts.push({ key: `over-${row.row}`, tone: "danger", title: row.label, detail: `${currencyFormatter.format(Math.abs(row.difference))} ponad plan.` });
+    alerts.push({
+      key: `over-${row.row}`,
+      tone: "danger",
+      title: row.label,
+      detail: `${currencyFormatter.format(Math.abs(row.difference))} ponad plan.`,
+    });
   }
   if (model.unplannedExpenses.length > 0) {
-    const names = model.unplannedExpenses.slice(0, 3).map((row) => row.label).join(", ");
-    alerts.push({ key: "unplanned", tone: "warning", title: `Nieplanowane wydatki: ${currencyFormatter.format(model.unplannedTotal)}`, detail: `${model.unplannedExpenses.length} ${model.unplannedExpenses.length === 1 ? "kategoria" : "kategorie"}: ${names}.` });
+    const names = model.unplannedExpenses
+      .slice(0, 3)
+      .map((row) => row.label)
+      .join(", ");
+    alerts.push({
+      key: "unplanned",
+      tone: "warning",
+      title: `Nieplanowane wydatki: ${currencyFormatter.format(model.unplannedTotal)}`,
+      detail: `${model.unplannedExpenses.length} ${model.unplannedExpenses.length === 1 ? "kategoria" : "kategorie"}: ${names}.`,
+    });
   }
   return alerts.slice(0, 5);
 }
 
 function alertToneClass(tone: AlertItem["tone"]): string {
-  if (tone === "danger") return "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100";
-  if (tone === "warning") return "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100";
-  return "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100";
+  if (tone === "danger")
+    return "bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-100";
+  if (tone === "warning")
+    return "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100";
+  return "bg-blue-50 text-blue-900 dark:bg-blue-950/40 dark:text-blue-100";
 }
 
 function pendingLabel(count: number): string {
+  if (!count) return "Brak oczekujących wpisów";
   if (count === 1) return "1 wpis oczekuje";
   if (count >= 2 && count <= 4) return `${count} wpisy oczekują`;
   return `${count} wpisów oczekuje`;
