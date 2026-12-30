@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="blue" x2=".32" y2="1">
+      <stop stop-color="#36baff"/>
+      <stop offset=".55" stop-color="#1376f5"/>
+      <stop offset="1" stop-color="#0940bf"/>
+    </linearGradient>
+    <linearGradient id="pocket" x2=".25" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".56" stop-color="#f2faff"/>
+      <stop offset="1" stop-color="#c1e1ff"/>
+    </linearGradient>
+    <linearGradient id="card" x2=".4" y2="1">
+      <stop stop-color="#abffed"/>
+      <stop offset="1" stop-color="#0ac9b8"/>
+    </linearGradient>
+    <linearGradient id="clasp" x2="0" y2="1">
+      <stop stop-color="#278bff"/>
+      <stop offset="1" stop-color="#0a51d6"/>
+    </linearGradient>
+    <filter id="shade" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dy="13" stdDeviation="13" flood-color="#002678" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <path fill="url(#blue)" d="M0 0h512v512H0z"/>
+  <g filter="url(#shade)">
+    <path d="M95 192a46 46 0 0 1 46-46h220a44 44 0 0 1 44 44v46H95z" fill="#99ccff"/>
+    <path d="M95 191a45 45 0 0 1 45-45h215a38 38 0 0 1 38 38v14H95z" fill="#1252bf"/>
+    <rect x="123" y="146" width="219" height="146" rx="22" transform="rotate(-16 123 146)" fill="#ffcf51"/>
+    <rect x="148" y="164" width="220" height="135" rx="21" transform="rotate(-9 148 164)" fill="url(#card)"/>
+    <path d="M95 186q0-34 34-39c-23 9-17 42 9 42h227a46 46 0 0 1 46 46v112a52 52 0 0 1-52 52H147a52 52 0 0 1-52-52z" fill="#a2cdff"/>
+    <path d="M95 186q0-34 34-39c-23 9-17 42 9 42h227a46 46 0 0 1 46 46v105a52 52 0 0 1-52 52H147a52 52 0 0 1-52-52z" fill="url(#pocket)"/>
+    <path d="M411 255h-78a43 43 0 0 0 0 86h78z" fill="#a2cafa"/>
+    <path d="M407 247h-74a43 43 0 0 0 0 86h74q17 0 17-17v-52q0-17-17-17z" fill="url(#clasp)"/>
+    <circle cx="335" cy="290" r="15" fill="white"/>
+  </g>
+</svg>
