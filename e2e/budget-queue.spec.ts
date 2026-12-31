@@ -22,6 +22,34 @@ test.beforeEach(async ({ context }) => {
   await mockSheets(context);
 });
 
+test("pole kwoty zachowuje położenie podczas pobierania danych", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Wybierz kategorię..." }).click();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("https://sheets.googleapis.com/**", async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Zakupy" }).click();
+  const amount = page.getByRole("textbox", { name: "Kwota" });
+  await expect(amount).toBeDisabled();
+  await expect(amount).toHaveAttribute("aria-busy", "true");
+  await expect(amount).toHaveAccessibleDescription("Pobieranie kwoty");
+  const loadingBox = await amount.boundingBox();
+  release();
+  await expect(amount).toBeEnabled();
+  await expect(amount).toHaveAttribute("aria-busy", "false");
+  await expect(
+    page.getByRole("region", { name: "Realizacja planu kategorii" })
+  ).toContainText("25%");
+  expect(await amount.boundingBox()).toEqual(loadingBox);
+});
+
 test("dolna nawigacja pozostaje w całości widoczna nad dolnym obszarem iPhone", async ({
   page,
 }) => {

@@ -36,15 +36,27 @@ function describeProgress(progress: CategoryBudgetProgress, isSalary: boolean) {
   return "Nie zaplanowano wydatków w tej kategorii";
 }
 
+function PendingValue({ width }: { width: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-block h-[0.8em] max-w-full rounded-full bg-track align-middle motion-safe:animate-pulse",
+        width
+      )}
+    />
+  );
+}
+
 export function EntryBudgetProgress({
   amounts,
   isSalary,
 }: {
-  amounts: CategoryBudgetAmounts;
+  amounts: CategoryBudgetAmounts | undefined;
   isSalary: boolean;
 }) {
-  const progress = getCategoryBudgetProgress(amounts);
-  const { planned, actual, percentage, state } = progress;
+  const progress = amounts && getCategoryBudgetProgress(amounts);
+  const { percentage, state } = progress ?? {};
   const overBudget = !isSalary && state === "over";
   const positive = isSalary
     ? state === "over" || state === "met"
@@ -57,16 +69,24 @@ export function EntryBudgetProgress({
           Realizacja planu
         </p>
         <p className="shrink-0 text-sm font-semibold tabular-nums text-tint">
-          {percentage === null
-            ? "Brak planu"
-            : `${percentageFormatter.format(percentage)}%`}
+          {percentage === undefined ? (
+            <PendingValue width="w-10" />
+          ) : percentage === null ? (
+            "Brak planu"
+          ) : (
+            `${percentageFormatter.format(percentage)}%`
+          )}
         </p>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 [&>div:last-child]:text-right">
+      <div className="mt-3 [@media(max-height:600px)]:mt-1 grid grid-cols-2 gap-3 [&>div:last-child]:text-right">
         <div>
           <p className="text-xs text-muted-foreground">Plan</p>
           <p className="font-medium tabular-nums">
-            {currencyFormatter.format(planned)}
+            {progress ? (
+              currencyFormatter.format(progress.planned)
+            ) : (
+              <PendingValue width="w-20" />
+            )}
           </p>
         </div>
         <div>
@@ -74,26 +94,32 @@ export function EntryBudgetProgress({
             {isSalary ? "Otrzymano" : "Wydano"}
           </p>
           <p className="font-medium tabular-nums">
-            {currencyFormatter.format(actual)}
+            {progress ? (
+              currencyFormatter.format(progress.actual)
+            ) : (
+              <PendingValue width="w-16" />
+            )}
           </p>
         </div>
       </div>
       {percentage !== null && (
         <div
-          className="mt-3 h-2 overflow-hidden rounded-full bg-track"
+          className="mt-3 [@media(max-height:600px)]:mt-1 h-2 overflow-hidden rounded-full bg-track"
           aria-hidden="true"
         >
-          <div
-            className={cn(
-              "h-full rounded-full transition-[width]",
-              overBudget
-                ? "bg-red-500"
-                : state === "met" || state === "over"
-                  ? "bg-emerald-500"
-                  : "bg-linear-to-r from-blue-600 to-sky-400"
-            )}
-            style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
-          />
+          {percentage !== undefined && (
+            <div
+              className={cn(
+                "h-full rounded-full transition-[width]",
+                overBudget
+                  ? "bg-red-500"
+                  : state === "met" || state === "over"
+                    ? "bg-emerald-500"
+                    : "bg-linear-to-r from-blue-600 to-sky-400"
+              )}
+              style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
+            />
+          )}
         </div>
       )}
       <p
@@ -106,7 +132,14 @@ export function EntryBudgetProgress({
               : "text-foreground"
         )}
       >
-        {describeProgress(progress, isSalary)}
+        {progress ? (
+          describeProgress(progress, isSalary)
+        ) : (
+          <>
+            <span className="sr-only">Pobieranie realizacji planu</span>
+            <PendingValue width="w-36" />
+          </>
+        )}
       </p>
     </>
   );

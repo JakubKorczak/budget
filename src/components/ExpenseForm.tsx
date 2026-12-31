@@ -34,6 +34,7 @@ import { toast } from "sonner";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -714,7 +715,10 @@ export function ExpenseForm({
 
   return (
     <>
-      <header className="mb-[18px]" aria-busy={isPullRefreshing}>
+      <header
+        className="mb-[18px] [@media(max-height:600px)]:mb-2"
+        aria-busy={isPullRefreshing}
+      >
         <div className="flex items-center justify-between gap-3 px-1">
           <h1 className="screen-title">Dodaj wpis</h1>
           <ThemeToggle theme={theme} onToggle={onThemeToggle} />
@@ -872,7 +876,7 @@ export function ExpenseForm({
                 control={form.control}
                 name="category"
                 render={({ field }) => (
-                  <FormItem className="entry-row py-2 gap-y-0">
+                  <FormItem className="entry-row py-2 gap-y-0 [@media(max-height:600px)]:py-0.5">
                     <FormLabel
                       htmlFor="entry-category"
                       className="flex items-center gap-2"
@@ -919,12 +923,7 @@ export function ExpenseForm({
                   }
                   aria-live="polite"
                 >
-                  {isCategoryBudgetLoading && !categoryBudgetAmounts ? (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" />
-                      Pobieranie realizacji planu...
-                    </div>
-                  ) : categoryBudgetAmounts ? (
+                  {categoryBudgetAmounts || isCategoryBudgetLoading ? (
                     <EntryBudgetProgress
                       amounts={categoryBudgetAmounts}
                       isSalary={isSalary}
@@ -992,7 +991,7 @@ export function ExpenseForm({
                     </FormLabel>
                     <div
                       className={cn(
-                        "relative grow basis-[min(100%,9rem)] min-w-0",
+                        "grid min-w-0 grow basis-[min(100%,9rem)] grid-cols-[minmax(0,1fr)_auto] items-center gap-[8px] rounded-2xl bg-track/40 px-[12px] focus-within:ring-2 focus-within:ring-tint",
                         field.value.length > 6 && "basis-full"
                       )}
                     >
@@ -1023,21 +1022,40 @@ export function ExpenseForm({
                             setIsPriceFocused(false);
                           }}
                           disabled={isLoadingAmount}
+                          aria-busy={isLoadingAmount}
                           className={cn(
-                            "h-12 border-0 bg-transparent py-0 pl-1 pr-8 text-right font-semibold tracking-tight tabular-nums shadow-none",
+                            "col-start-1 row-start-1 min-w-0 border-0 bg-transparent p-0 text-right font-semibold tracking-tight tabular-nums transition-none focus-visible:outline-hidden! disabled:bg-transparent disabled:placeholder:text-transparent",
                             field.value.length > 10
                               ? "text-xl"
-                              : "text-[min(2rem,10vw)]",
-                            isLoadingAmount && "pr-14"
+                              : "text-[min(2rem,10vw)]"
                           )}
                         />
                       </FormControl>
-                      <div className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground text-base font-medium">
-                        zł
-                      </div>
                       {isLoadingAmount && (
-                        <Loader2 className="absolute right-12 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin text-blue-500" />
+                        <FormDescription
+                          role="status"
+                          className="col-start-1 row-start-1 justify-self-end"
+                        >
+                          <span className="sr-only">Pobieranie kwoty</span>
+                          {!field.value && (
+                            <span
+                              aria-hidden="true"
+                              className="flex gap-1.5 px-1"
+                            >
+                              {[0, 1, 2].map((index) => (
+                                <span
+                                  key={index}
+                                  className="size-1.5 rounded-full bg-tint motion-safe:animate-pulse"
+                                  style={{ animationDelay: `${index * 180}ms` }}
+                                />
+                              ))}
+                            </span>
+                          )}
+                        </FormDescription>
                       )}
+                      <span className="text-base font-medium text-muted-foreground">
+                        zł
+                      </span>
                     </div>
                     {(!mobileCalculator || isPriceFocused) && (
                       <CalculatorRibbon

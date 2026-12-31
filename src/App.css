@@ -164,6 +164,12 @@
   padding-bottom: 8px;
 }
 
+@media (max-height: 600px) {
+  .entry-row {
+    min-height: 48px;
+  }
+}
+
 @media (max-width: 22rem) {
   .entry-types svg {
     display: none;
